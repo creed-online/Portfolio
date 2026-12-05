@@ -109,6 +109,15 @@ a:hover {
   cursor: grab;
 }
 
+/* Let pointer input fall through the page to the canvas; interactive bits opt back in. */
+.is-explorer .content {
+  pointer-events: none;
+}
+
+.is-explorer .about {
+  pointer-events: auto;
+}
+
 /* One faint edge vignette (design.md §2). */
 body::after {
   content: '';
