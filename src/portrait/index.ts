@@ -32,7 +32,7 @@ import {
 import { makeScatter, parseDots, type DotGrid, type DotsFile } from './dots'
 import { LENS, defaultCentre, lensView, localPoint, type LensState } from './lens'
 import { fragmentShader, vertexShader } from './shaders'
-import { TIMING, TOTAL, Timeline, crispOpacity, statusText } from './timeline'
+import { TIMING, TOTAL, Timeline, crispOpacity, progressToT, statusText } from './timeline'
 
 export interface PortraitOptions {
   /** Folder with the portrait assets. Default `${import.meta.env.BASE_URL}portrait/`. */
@@ -76,6 +76,12 @@ export interface PortraitHandle {
    * when the mode changes. Also called once right away. Returns an unsubscribe function.
    */
   onProgress(cb: ProgressListener): () => void
+  /**
+   * Keep the caption out of aria-live (e.g. while the visitor drags a scrubber). The visible
+   * text still updates; turning it back off announces the final text once. Autoplay is always
+   * quiet until it finishes.
+   */
+  quietStatus(quiet: boolean): void
 }
 
 const INK = '#121212'
@@ -267,6 +273,23 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   let manual = false
   let autoplayed = false
   let lastStatus = ''
+  let quietUser = false
+  let quietNow = false
+  let announceTimer = 0
+  function updateLive(): void {
+    const quiet = quietUser || timeline.isPlaying
+    if (quiet === quietNow) return
+    quietNow = quiet
+    clearTimeout(announceTimer)
+    status!.setAttribute('aria-live', quiet ? 'off' : 'polite')
+    if (!quiet) {
+      // Re-insert the text so the live region announces the settled state once.
+      status!.textContent = ''
+      announceTimer = window.setTimeout(() => {
+        if (!disposed) status!.textContent = lastStatus
+      }, 60)
+    }
+  }
   let fallen = false
   let mode: PortraitMode = 'loading'
   const listeners = new Set<ProgressListener>()
@@ -293,8 +316,9 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
       gl.renderer.domElement.style.visibility = show ? 'visible' : 'hidden'
       if (show) render()
     }
-    const s = statusText(grid ? grid.count : null, timeline.phase)
+    const s = statusText(grid ? grid.count : null, progressToT(p))
     if (s !== lastStatus) status!.textContent = lastStatus = s
+    updateLive()
     emit()
   }
 
@@ -478,6 +502,11 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   return {
     replay,
     progress: () => timeline.progress,
+    quietStatus(quiet: boolean) {
+      if (disposed) return
+      quietUser = quiet
+      updateLive()
+    },
     onProgress(cb: ProgressListener) {
       listeners.add(cb)
       cb(timeline.progress, state())
@@ -498,6 +527,7 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
       if (disposed) return
       disposed = true
       cancelAnimationFrame(raf)
+      clearTimeout(announceTimer)
       listeners.clear()
       ac.abort()
       io?.disconnect()

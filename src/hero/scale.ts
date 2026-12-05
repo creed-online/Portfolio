@@ -1,7 +1,11 @@
 // Pure logic for the hero's "t = 1000 ···· [t = 640] —— t = 0" scrubber (src/hero/scrub.ts).
 // The line reads left to right like the reverse diffusion: t = 1000 (noise) on the left,
-// t = 0 (signal) on the right. The portrait's progress is 1 - t / 1000, which is also the
-// thumb's position along the line (0 = left, 1 = right).
+// t = 0 (signal) on the right. The thumb's position along the line (0 = left, 1 = right) is
+// 1 - t / 1000, and that is the portrait's *assembly* (how formed it looks, see
+// portrait/timeline.ts), not its raw progress: raw progress would leave the face unreadable
+// until about t = 450.
+
+import { assembly, progressForAssembly, progressToT as portraitT } from '../portrait/timeline'
 
 export const T_MAX = 1000
 /** Arrow keys. */
@@ -15,9 +19,17 @@ const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi 
 
 export const clampT = (t: number): number => clamp(Math.round(t), 0, T_MAX)
 
-export const tToProgress = (t: number): number => 1 - clamp(t, 0, T_MAX) / T_MAX
+/** Thumb position along the line: 0 = left (t = 1000), 1 = right (t = 0). */
+export const tToPos = (t: number): number => 1 - clamp(t, 0, T_MAX) / T_MAX
 
-export const progressToT = (p: number): number => Math.round((1 - clamp(p, 0, 1)) * T_MAX)
+/** Portrait progress for a timestep. */
+export const tToProgress = (t: number): number => progressForAssembly(tToPos(t))
+
+/** Timestep for a portrait progress (inverse of tToProgress, rounded). */
+export const progressToT = portraitT
+
+/** Thumb position for a portrait progress (unrounded, for smooth autoplay). */
+export const progressToPos = (p: number): number => assembly(p)
 
 /**
  * Pointer x -> t. The thumb's centre travels from thumbW / 2 to width - thumbW / 2, so the

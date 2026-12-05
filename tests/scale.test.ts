@@ -6,24 +6,38 @@ import {
   clampT,
   keyStep,
   pointerToT,
+  progressToPos,
   progressToT,
+  tToPos,
   tToProgress,
   thumbText,
   valueText,
 } from '../src/hero/scale'
+import { assembly, landedShare, meanFly } from '../src/portrait/timeline'
 
 describe('t <-> progress', () => {
   it('maps t = 1000 to noise (0) and t = 0 to signal (1)', () => {
     expect(tToProgress(1000)).toBe(0)
     expect(tToProgress(0)).toBe(1)
-    expect(tToProgress(640)).toBeCloseTo(0.36)
     expect(progressToT(0)).toBe(1000)
     expect(progressToT(1)).toBe(0)
-    expect(progressToT(0.36)).toBe(640)
+    expect(tToPos(1000)).toBe(0)
+    expect(tToPos(0)).toBe(1)
+    expect(tToPos(640)).toBeCloseTo(0.36)
+  })
+
+  it('is monotonic: less t, more progress', () => {
+    let prev = -1
+    for (let t = 1000; t >= 0; t -= 10) {
+      const p = tToProgress(t)
+      expect(p).toBeGreaterThan(prev)
+      prev = p
+    }
   })
 
   it('round-trips and clamps', () => {
     for (const t of [0, 1, 50, 499, 500, 640, 999, 1000]) expect(progressToT(tToProgress(t))).toBe(t)
+    for (const t of [0, 250, 500, 750, 1000]) expect(progressToPos(tToProgress(t))).toBeCloseTo(tToPos(t), 6)
     expect(tToProgress(-50)).toBe(1)
     expect(tToProgress(5000)).toBe(0)
     expect(progressToT(-1)).toBe(T_MAX)
@@ -31,6 +45,16 @@ describe('t <-> progress', () => {
     expect(clampT(1234.4)).toBe(1000)
     expect(clampT(-3)).toBe(0)
     expect(clampT(12.6)).toBe(13)
+  })
+
+  it('t = 500 is a half-formed face: most dots gathered, about half landed exactly', () => {
+    const p = tToProgress(500)
+    expect(assembly(p)).toBeCloseTo(0.5, 6)
+    expect(meanFly(p)).toBeGreaterThan(0.95) // mean distance to target almost gone
+    expect(landedShare(p)).toBeGreaterThan(0.3)
+    expect(landedShare(p)).toBeLessThan(0.5)
+    // raw progress 0.5 would show barely any landed dots
+    expect(landedShare(0.5)).toBeLessThan(landedShare(p) / 2)
   })
 })
 

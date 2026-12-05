@@ -17,15 +17,17 @@
 // lost context leave (or put back) the static, decorative scale.
 
 import type { PortraitHandle, PortraitState } from '../portrait'
-import { T_MAX, keyStep, pointerToT, progressToT, tToProgress, thumbText, valueText } from './scale'
+import { T_MAX, keyStep, pointerToT, progressToPos, progressToT, tToProgress, thumbText, valueText } from './scale'
 
 export const SLIDER_LABEL = 'Denoise the portrait'
+/** Keyboard: announce the caption once the keys have been idle this long. */
+const KEY_SETTLE_MS = 700
 
 export interface ScrubHandle {
   dispose(): void
 }
 
-type Portrait = Pick<PortraitHandle, 'setProgress' | 'onProgress'>
+type Portrait = Pick<PortraitHandle, 'setProgress' | 'onProgress' | 'quietStatus'>
 
 export function mountScrub(root: HTMLElement, portrait: Portrait): ScrubHandle {
   const track = root.querySelector<HTMLElement>('[data-scale-track]')
@@ -46,10 +48,12 @@ export function mountScrub(root: HTMLElement, portrait: Portrait): ScrubHandle {
   let shownT = -1
   let pending: number | null = null
   let raf = 0
+  let quiet = false
+  let settleTimer = 0
   let drag: { id: number; offset: number; deferred: boolean; moved: boolean } | null = null
 
   function render(p: number): void {
-    root.style.setProperty('--pos', p.toFixed(4))
+    root.style.setProperty('--pos', progressToPos(p).toFixed(4))
     const t = progressToT(p)
     if (t === shownT) return
     shownT = t
@@ -108,8 +112,27 @@ export function mountScrub(root: HTMLElement, portrait: Portrait): ScrubHandle {
       interacted = true
       hint?.classList.add('is-gone')
     }
+    // The caption follows visibly but stays out of aria-live until the input settles.
+    if (!quiet) {
+      quiet = true
+      portrait.quietStatus(true)
+    }
+    clearTimeout(settleTimer)
+    if (!drag) settleTimer = window.setTimeout(settle, KEY_SETTLE_MS)
     pending = t
     if (!raf) raf = requestAnimationFrame(flush)
+  }
+
+  /** Input is done: apply what's pending now, then announce the caption once. */
+  function settle(): void {
+    clearTimeout(settleTimer)
+    if (!quiet) return
+    if (raf) {
+      cancelAnimationFrame(raf)
+      flush()
+    }
+    quiet = false
+    portrait.quietStatus(false)
   }
 
   const tAt = (clientX: number, offset: number) =>
@@ -120,6 +143,7 @@ export function mountScrub(root: HTMLElement, portrait: Portrait): ScrubHandle {
     if (track!.hasPointerCapture?.(drag.id)) track!.releasePointerCapture(drag.id)
     drag = null
     root.classList.remove('is-dragging')
+    settle()
   }
 
   on<PointerEvent>(track, 'pointerdown', (e) => {
@@ -176,6 +200,8 @@ export function mountScrub(root: HTMLElement, portrait: Portrait): ScrubHandle {
     dispose() {
       unsubscribe()
       cancelAnimationFrame(raf)
+      clearTimeout(settleTimer)
+      if (quiet) portrait.quietStatus(false)
       setLive(false)
       ac.abort()
     },
