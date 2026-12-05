@@ -2,7 +2,9 @@
  * Infotree data: the single source of truth for the main-page #infotree section and the
  * /links page. Clusters → leaves, in display order.
  */
+import projectsText from '../../public/data/projects.json?raw'
 import { CONTACT, type ContactInfo } from '../config'
+import { linkKind, projectUrl, urlHost, type Linkable } from '../data/links'
 
 export type LeafKind = 'edu' | 'cert' | 'link'
 
@@ -23,14 +25,46 @@ export interface InfoCluster {
   leaves: InfoLeaf[]
 }
 
+/** The fields of public/data/projects.json the Work cluster needs. */
+export interface WorkProject extends Linkable {
+  id: string
+  title: string
+  year: number
+  kind: string
+}
+
+/** Projects from public/data/projects.json, imported at build time so both pages get them synchronously. */
+export const PROJECTS: readonly WorkProject[] = JSON.parse(projectsText) as WorkProject[]
+
+/**
+ * "D. Work" leaves: one per project with a link, newest first (stable within a year, the same
+ * order as the work table). Meta is "argoes.app · live" or "github · repo".
+ */
+export function workLeaves(projects: readonly WorkProject[]): InfoLeaf[] {
+  return projects
+    .filter((p) => p.kind === 'project' && projectUrl(p))
+    .sort((a, b) => b.year - a.year)
+    .map((p) => {
+      const url = projectUrl(p)!
+      return {
+        title: p.title,
+        meta: linkKind(p) === 'live' ? `${urlHost(url)} · live` : 'github · repo',
+        href: url,
+        kind: 'link' as const,
+        arrow: '↗',
+      }
+    })
+}
+
 /**
  * Builds the tree. Email and LinkedIn come from CONTACT (src/config.ts). The Resume.pdf leaf is
  * always shown: it points at `contact.cv` when set, else public/Resume.pdf, resolved against the site base.
+ * "D. Work" lists the projects (an empty cluster is dropped).
  */
-export function buildInfotree(contact: ContactInfo, base = '/'): InfoCluster[] {
+export function buildInfotree(contact: ContactInfo, base = '/', projects: readonly WorkProject[] = PROJECTS): InfoCluster[] {
   const resolve = (href: string) => (/^[a-z]+:|^\//i.test(href) ? href : base + href)
   const linkedinHandle = contact.linkedin.replace(/\/$/, '').split('/').pop() ?? 'LinkedIn'
-  return [
+  const clusters: InfoCluster[] = [
     {
       key: 'A',
       name: 'Education',
@@ -60,7 +94,9 @@ export function buildInfotree(contact: ContactInfo, base = '/'): InfoCluster[] {
         { title: 'Resume.pdf', meta: 'PDF · 1 page', href: resolve(contact.cv ?? 'Resume.pdf'), kind: 'link', arrow: '↓' },
       ],
     },
+    { key: 'D', name: 'Work', leaves: workLeaves(projects) },
   ]
+  return clusters.filter((c) => c.leaves.length > 0)
 }
 
 /** Arrow glyph shown at the end of a leaf row. */

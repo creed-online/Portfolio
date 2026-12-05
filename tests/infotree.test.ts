@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONTACT } from '../src/config'
-import { buildInfotree, INFOTREE, isExternal, leafArrow } from '../src/infotree/data'
+import { projectUrl } from '../src/data/links'
+import { buildInfotree, INFOTREE, isExternal, leafArrow, PROJECTS, workLeaves } from '../src/infotree/data'
 import { COMPACT, elbow, highlightPaths, layoutTree, rootLabelY, WIDE } from '../src/infotree/layout'
 import { captionText, highlightTokens, leafKey, parseLeafKey } from '../src/infotree/render'
 
@@ -83,8 +84,8 @@ describe('highlight', () => {
 describe('infotree data', () => {
   const leaves = INFOTREE.flatMap((c) => c.leaves)
 
-  it('has three non-empty clusters and an href on every leaf', () => {
-    expect(INFOTREE.map((c) => c.key)).toEqual(['A', 'B', 'C'])
+  it('has four non-empty clusters and an href on every leaf', () => {
+    expect(INFOTREE.map((c) => c.key)).toEqual(['A', 'B', 'C', 'D'])
     for (const c of INFOTREE) expect(c.leaves.length).toBeGreaterThan(0)
     for (const l of leaves) {
       expect(l.href).toMatch(/\S/)
@@ -127,6 +128,34 @@ describe('infotree data', () => {
   })
 
   it('captions the leaf and cluster counts', () => {
-    expect(captionText(INFOTREE)).toBe(`Fig. 2 — ward linkage over ${leaves.length} leaves · 3 clusters`)
+    expect(captionText(INFOTREE)).toBe(`Fig. 2 — ward linkage over ${leaves.length} leaves · 4 clusters`)
+  })
+
+  it('D. Work has one leaf per project, newest first, each opening projectUrl', () => {
+    const d = INFOTREE.find((c) => c.key === 'D')!
+    expect(d.name).toBe('Work')
+    const projects = PROJECTS.filter((p) => p.kind === 'project')
+    expect(d.leaves).toHaveLength(projects.length)
+    const order = [...projects].sort((a, b) => b.year - a.year)
+    expect(d.leaves.map((l) => l.title)).toEqual(order.map((p) => p.title))
+    d.leaves.forEach((l, i) => {
+      expect(l.href).toBe(projectUrl(order[i]))
+      expect(isExternal(l.href)).toBe(true)
+      expect(leafArrow(l)).toBe('↗')
+      expect(l.primary).toBeFalsy()
+    })
+    expect(d.leaves.find((l) => l.title === 'ARGOES')?.meta).toBe('argoes.app · live')
+    expect(d.leaves.find((l) => l.title === 'spok1')?.meta).toBe('github · repo')
+  })
+
+  it('builds Work leaves from any project list and drops an empty Work cluster', () => {
+    const p = (id: string, year: number, demo: string, github: string, kind = 'project') => ({ id, title: id, year, kind, links: { demo, github } })
+    const leaves = workLeaves([p('a', 2024, '', 'https://github.com/x/a'), p('b', 2026, 'https://www.b.dev', ''), p('s', 2027, '', '', 'skill'), p('n', 2027, '', '')])
+    expect(leaves.map((l) => [l.title, l.meta, l.href])).toEqual([
+      ['b', 'b.dev · live', 'https://www.b.dev'],
+      ['a', 'github · repo', 'https://github.com/x/a'],
+    ])
+    const base = { email: 'a@b.c', github: 'https://github.com/x', linkedin: 'https://www.linkedin.com/in/y/' }
+    expect(buildInfotree(base, '/', []).map((c) => c.key)).toEqual(['A', 'B', 'C'])
   })
 })
