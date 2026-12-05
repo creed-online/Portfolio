@@ -52,6 +52,7 @@
             <li><a href="#latent">Latent space</a></li>
             <li><a href="#work">Work</a></li>
             <li><a href="#about">About</a></li>
+            <li><a href="#infotree">Infotree</a></li>
             <li><a href="#contact">Contact</a></li>
           </ul>
         </nav>
@@ -208,6 +209,20 @@
               land close together. If something there looks like your problem, write to me.
               <span class="muted">[EDIT]</span>
             </p>
+          </div>
+        </section>
+
+        <section id="infotree" class="infotree" aria-labelledby="infotree-title">
+          <div class="infotree__head">
+            <h2 id="infotree-title" class="display-2 infotree__title">Infotree, <i>clustered.</i></h2>
+            <p class="infotree__lede">
+              Everything else about me, grouped the way a clustering algorithm would group it. Hover a leaf to
+              trace its branch back to the root.
+            </p>
+          </div>
+          <!-- Filled by src/infotree/** (data in src/infotree/data.ts, loaded lazily). The same tree is at /links/. -->
+          <div class="infotree__tree" data-infotree>
+            <noscript><p><a href="links/">Education, certifications and links</a></p></noscript>
           </div>
         </section>
       </div>

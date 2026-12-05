@@ -1,0 +1,398 @@
+/*
+ * Infotree (docs/design-reference/b7-infotree-dendrogram.dc.html). Uses the tokens in src/tokens.css.
+ * Infrared marks the traced branch and the "preferred channel" (email) only. Infrared text would
+ * fail contrast on paper, so hot labels become ink on an infrared chip (5.13:1).
+ */
+
+/* Main-page section head */
+.infotree {
+  padding-bottom: 88px;
+}
+.infotree__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  justify-content: space-between;
+  align-items: end;
+  padding: 72px 0 28px;
+  border-bottom: 2px solid var(--ink);
+}
+.infotree__title {
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+.infotree__lede {
+  margin: 0;
+  max-width: 360px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* ---------- Horizontal dendrogram ---------- */
+.it-axis {
+  position: relative;
+  height: 44px;
+  border-bottom: 1px solid var(--rule);
+  font: 400 11px/1 var(--font-mono);
+  color: var(--muted-2);
+}
+.it-axis__tick {
+  position: absolute;
+  bottom: 10px;
+  white-space: nowrap;
+}
+.it-axis__tick--root {
+  transform: translateX(-2px);
+}
+.it-axis__tick--mid {
+  transform: translateX(-50%);
+}
+.it-axis__tick--leaf,
+.it-axis__tick--end {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.it-axis__tick--end {
+  right: 0;
+}
+
+.it-plot {
+  position: relative;
+  margin-top: 8px;
+}
+.it-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  overflow: visible;
+}
+.it-svg path,
+.it-svg circle,
+.it-svg rect {
+  transition:
+    stroke 0.15s ease,
+    fill 0.15s ease,
+    r 0.15s ease;
+}
+.it-edges path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.it-hot path {
+  fill: none;
+  stroke: var(--infrared);
+  stroke-width: 3;
+  visibility: hidden;
+}
+.it-hot.is-on path {
+  visibility: visible;
+}
+.it-svg__label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  fill: var(--ink);
+}
+.it-root,
+.it-cnode,
+.it-lnode {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.it-root,
+.it-cnode {
+  fill: var(--ink);
+}
+.it-lnode {
+  fill: var(--paper);
+}
+.it-lnode.is-link {
+  fill: var(--ink);
+}
+.it-root.is-on,
+.it-cnode.is-on,
+.it-lnode.is-on,
+.it-lnode.is-primary {
+  fill: var(--infrared);
+}
+.it-lnode.is-on {
+  r: 7px;
+}
+
+.it-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.it-row {
+  position: absolute;
+  right: 0;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) minmax(0, auto) 40px;
+  gap: 16px;
+  align-items: center;
+  padding: 0 12px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+.it-row.is-on {
+  background: var(--row-hover);
+}
+.it-row:focus-visible {
+  outline-offset: -2px;
+}
+.it-row__idx {
+  justify-self: start;
+  margin-left: -4px;
+  padding: 2px 4px;
+  font: 400 12px/1.4 var(--font-mono);
+  color: var(--muted-2);
+}
+.it-row__title {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.it-row.is-edu .it-row__title {
+  font-style: italic;
+}
+.it-row__meta {
+  overflow: hidden;
+  font: 400 12px/1.4 var(--font-mono);
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.it-row__arrow {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--ink);
+  font: 400 14px/1 var(--font-mono);
+}
+.it-row.is-on .it-row__idx,
+.it-row.is-on .it-row__arrow,
+.it-row.is-primary .it-row__arrow {
+  background: var(--infrared);
+  color: var(--ink);
+}
+
+/* Compact dendrogram (768–1199px): the meta goes under the title so titles keep their width. */
+@media (max-width: 1199px) {
+  .it-row {
+    grid-template-columns: 44px minmax(0, 1fr) 40px;
+    grid-template-areas:
+      'idx title arrow'
+      'idx meta arrow';
+    row-gap: 2px;
+    align-content: center;
+  }
+  .it-row__idx {
+    grid-area: idx;
+  }
+  .it-row__title {
+    grid-area: title;
+    font-size: 22px;
+  }
+  .it-row__meta {
+    grid-area: meta;
+    font-size: 11px;
+  }
+  .it-row__arrow {
+    grid-area: arrow;
+  }
+}
+
+/* ---------- Caption ---------- */
+.it-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--ink);
+  font: 400 11px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.it-caption__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.it-caption__dot {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--infrared);
+}
+
+/* ---------- Vertical tree ---------- */
+.itv-root {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 30px 0 0;
+  font: 400 11px/1.4 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.itv-root__sq {
+  width: 12px;
+  height: 12px;
+  background: var(--ink);
+}
+.itv-trunk {
+  margin-left: 5px;
+  padding-top: 6px;
+  border-left: 1.5px solid var(--ink);
+}
+.itv-cluster {
+  --line: var(--ink);
+  position: relative;
+  padding: 14px 0 6px 22px;
+}
+.itv-cluster.is-on {
+  --line: var(--infrared);
+}
+.itv-cluster__tick {
+  position: absolute;
+  left: 0;
+  top: 22px;
+  width: 16px;
+  border-top: 1.5px solid var(--line);
+}
+.itv-cluster__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 400 11px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.itv-cluster__dot {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.itv-cluster.is-on .itv-cluster__dot {
+  background: var(--infrared);
+}
+.itv-leaves {
+  margin: 6px 0 0 4px;
+  padding: 0;
+  list-style: none;
+  border-left: 1.5px solid var(--line);
+}
+.itv-cluster__tick,
+.itv-cluster__dot,
+.itv-leaves,
+.itv-leaf,
+.itv-leaf__elbow,
+.itv-leaf__node {
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.itv-leaf {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 4px 8px 26px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+}
+.itv-leaf.is-on {
+  background: var(--row-hover);
+}
+.itv-leaf:focus-visible {
+  outline-offset: -2px;
+}
+.itv-leaf__elbow {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 18px;
+  border-top: 1.5px solid var(--ink);
+}
+.itv-leaf.is-on .itv-leaf__elbow {
+  margin-top: -0.75px;
+  border-top: 3px solid var(--infrared);
+}
+.itv-leaf__node {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.itv-leaf.is-on .itv-leaf__node,
+.itv-leaf.is-primary .itv-leaf__node {
+  background: var(--infrared);
+}
+.itv-leaf__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.itv-leaf__title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 1.05;
+}
+.itv-leaf__meta {
+  font: 400 10px/1.4 var(--font-mono);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.itv-leaf__arrow {
+  flex: none;
+  padding: 2px 4px;
+  font: 400 13px/1.2 var(--font-mono);
+}
+.itv-leaf.is-on .itv-leaf__arrow {
+  background: var(--infrared);
+}
+.itv-root + .itv-trunk + .it-caption {
+  margin-top: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .it-svg path,
+  .it-svg circle,
+  .it-svg rect,
+  .it-row,
+  .itv-cluster__tick,
+  .itv-cluster__dot,
+  .itv-leaves,
+  .itv-leaf,
+  .itv-leaf__elbow,
+  .itv-leaf__node {
+    transition: none;
+  }
+}
