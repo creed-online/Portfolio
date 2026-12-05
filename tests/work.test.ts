@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import rawText from '../public/data/projects.embedded.json?raw'
 import { validateEmbeddedData, type EmbeddedData, type EmbeddedProject } from '../src/data/projects'
-import { buildWorkRows, cosine, isPlainClick, latentCaption, nearestNeighbour, rowProjectId } from '../src/ui/work'
+import { cosine } from '../src/data/vectors'
+import { buildWorkRows, isPlainClick, latentCaption, nearestNeighbour, rowProjectId } from '../src/ui/work'
 
 describe('cosine', () => {
   it('is 1 for parallel, 0 for orthogonal, -1 for opposite vectors', () => {

@@ -121,7 +121,10 @@ def test_build_end_to_end(tmp_path=None):
     out = tmp_path / "out"
     grid = halftone.build(src, out)
     names = sorted(p.name for p in out.iterdir())
-    assert names == ["portrait-dots.json", "portrait-infrared.png", "portrait-infrared.webp", "portrait-original.jpg"]
+    assert names == ["portrait-dots.json", "portrait-infrared.webp", "portrait-original.jpg"]
+    with_png = tmp_path / "out_png"
+    halftone.build(src, with_png, png=True)
+    assert (with_png / "portrait-infrared.png").exists()
     crisp = Image.open(out / "portrait-infrared.webp")
     assert crisp.width == 1100 and crisp.mode == "RGBA"
     assert Image.open(out / "portrait-original.jpg").width == 880

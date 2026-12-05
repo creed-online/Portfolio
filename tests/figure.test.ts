@@ -4,7 +4,8 @@ import rawText from '../public/data/projects.embedded.json?raw'
 import type { EmbeddedData } from '../src/data/projects'
 import { fallbackCoords, fitDistanceFactor, MARGINS, worldFit } from '../src/figure/fit'
 import { allocLabels, layoutLabels, LABEL_GAP_PX, MODE_CLUSTER } from '../src/figure/labels'
-import { cosine, nearestNeighbours } from '../src/figure/neighbours'
+import { cosine } from '../src/data/vectors'
+import { nearestNeighbours } from '../src/figure/neighbours'
 import {
   clampRotation,
   damp,

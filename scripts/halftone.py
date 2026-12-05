@@ -3,7 +3,7 @@
 Reproduces the tuning approved on the design canvas (2026-12-05). Writes into
 ``public/portrait/`` (committed; the site never needs Python to build):
 
-- ``portrait-infrared.webp`` / ``.png``: crisp halftone, 1100 px wide, #FF2E4D dots on a
+- ``portrait-infrared.webp`` (plus ``.png`` with ``--png``): crisp halftone, 1100 px wide, #FF2E4D dots on a
   transparent background (the page paper shows through).
 - ``portrait-original.jpg``: the same crop, 880 px wide, for the hover lens.
 - ``portrait-dots.json``: the coarse grid the three.js layer animates. Format::
@@ -156,7 +156,7 @@ def original_crop(cropped: Image.Image, width: int = ORIGINAL_WIDTH) -> Image.Im
     return cropped.convert("RGB").resize((width, height), Image.LANCZOS)
 
 
-def build(src: Path, out: Path) -> dict:
+def build(src: Path, out: Path, png: bool = False) -> dict:
     img = Image.open(src)
     img.load()
     cropped = img.crop(crop_box(*img.size))
@@ -166,7 +166,8 @@ def build(src: Path, out: Path) -> dict:
     alpha = crisp_alpha(toned)
     # Lossless WebP is ~3x smaller than lossy q90 here: one flat colour, all detail in alpha.
     colourise(alpha).save(out / "portrait-infrared.webp", "WEBP", lossless=True, quality=100, method=6)
-    alpha_palette_png(alpha).save(out / "portrait-infrared.png", "PNG", optimize=True)
+    if png:  # opt-in: the site only uses the WebP
+        alpha_palette_png(alpha).save(out / "portrait-infrared.png", "PNG", optimize=True)
 
     original_crop(cropped).save(out / "portrait-original.jpg", "JPEG", quality=80, progressive=True, optimize=True)
 
@@ -179,8 +180,9 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--src", type=Path, default=None, help="source photo (private; not committed)")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")
+    ap.add_argument("--png", action="store_true", help="also write portrait-infrared.png (unused by the site)")
     args = ap.parse_args(argv)
-    grid = build(args.src or default_src(), args.out)
+    grid = build(args.src or default_src(), args.out, png=args.png)
     dots = sum(ch != "0" for row in grid["rows"] for ch in row)
     print(f"wrote {args.out}: {grid['cols']}x{len(grid['rows'])} grid, {dots} dots")
 
