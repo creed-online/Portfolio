@@ -1,0 +1,254 @@
+[
+  {
+    "id": "rag-assistant",
+    "title": "RAG Assistant",
+    "summary": "Chat with your own documents and get answers with sources.",
+    "description": "Ingests PDFs and web pages, splits them into chunks and stores embeddings in a vector database. Questions are answered by an LLM using the closest chunks, with citations back to the source page. Built with FastAPI and a small React front end.",
+    "tags": [
+      "LLM",
+      "RAG",
+      "FastAPI",
+      "React"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "project"
+  },
+  {
+    "id": "support-agent",
+    "title": "Support Triage Agent",
+    "summary": "An agent that reads support tickets and drafts replies.",
+    "description": "Uses tool calling to look up order data, search the help centre and draft a reply for a human to approve. Each step is logged so you can see why the agent did what it did. Runs as a queue worker in Node.",
+    "tags": [
+      "LLM",
+      "Agents",
+      "Tool Calling",
+      "Node"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2025,
+    "kind": "project"
+  },
+  {
+    "id": "eval-harness",
+    "title": "LLM Eval Harness",
+    "summary": "Regression tests for prompts and models.",
+    "description": "Runs a set of saved prompts against different models and scores the answers with rules and an LLM judge. Results are stored per run so a prompt change that makes things worse shows up right away. Used in CI before each release.",
+    "tags": [
+      "LLM",
+      "Evaluation",
+      "Python",
+      "CI"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2025,
+    "kind": "project"
+  },
+  {
+    "id": "saas-dashboard",
+    "title": "Analytics Dashboard",
+    "summary": "A multi-tenant SaaS dashboard with live charts.",
+    "description": "Next.js front end with a Node API and Postgres behind it. Handles sign-in, team workspaces and role-based access. Charts update over websockets as new events arrive.",
+    "tags": [
+      "TypeScript",
+      "React",
+      "Node",
+      "PostgreSQL"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2024,
+    "kind": "project"
+  },
+  {
+    "id": "fastapi-service",
+    "title": "Document Pipeline API",
+    "summary": "A FastAPI service for uploading and processing files.",
+    "description": "Accepts large uploads, pushes work onto a queue and reports progress to the client. Typed request and response models keep the React client and the API in sync. Deployed as a container with health checks.",
+    "tags": [
+      "FastAPI",
+      "Python",
+      "TypeScript",
+      "API"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2024,
+    "kind": "project"
+  },
+  {
+    "id": "churn-model",
+    "title": "Churn Prediction",
+    "summary": "A model that flags customers likely to leave.",
+    "description": "Cleans usage data, builds features and trains gradient boosted trees with cross-validation. A notebook explains the main drivers and a small batch job scores customers every night. Metrics are tracked so drift is easy to spot.",
+    "tags": [
+      "Machine Learning",
+      "Data",
+      "Python",
+      "scikit-learn"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2023,
+    "kind": "project"
+  },
+  {
+    "id": "k8s-platform",
+    "title": "Deploy Platform",
+    "summary": "Push-to-deploy setup on Kubernetes.",
+    "description": "Terraform creates the cluster and GitHub Actions builds and ships images. Each pull request gets its own preview environment. Prometheus and Grafana track errors and latency.",
+    "tags": [
+      "Kubernetes",
+      "Terraform",
+      "CI",
+      "DevOps"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2025,
+    "kind": "project"
+  },
+  {
+    "id": "llm-apps",
+    "title": "LLM Application Design",
+    "summary": "Building features around language models that hold up in production.",
+    "description": "Prompt design, retrieval, tool calling, streaming and cost control. Knowing when a plain function beats a model call.",
+    "tags": [
+      "LLM",
+      "RAG",
+      "Agents",
+      "Prompting"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "fullstack-web",
+    "title": "Full-Stack Web",
+    "summary": "TypeScript from the database to the browser.",
+    "description": "React, Node and FastAPI backends with typed APIs. Careful about state, caching and accessibility.",
+    "tags": [
+      "TypeScript",
+      "React",
+      "Node",
+      "FastAPI"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "data-ml",
+    "title": "Data and ML",
+    "summary": "Turning messy data into models that get used.",
+    "description": "Feature engineering, model training, evaluation and embeddings. Comfortable with pandas, scikit-learn and PyTorch.",
+    "tags": [
+      "Machine Learning",
+      "Data",
+      "Python",
+      "PyTorch"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "cloud-infra",
+    "title": "Cloud and DevOps",
+    "summary": "Shipping and running software reliably.",
+    "description": "Docker, Kubernetes, Terraform and CI pipelines. Monitoring and alerts so problems are found before users find them.",
+    "tags": [
+      "Kubernetes",
+      "Terraform",
+      "DevOps",
+      "CI"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "langchain",
+    "title": "LangGraph",
+    "summary": "Graph-based orchestration for multi-step agents.",
+    "description": "Used to model agent workflows as explicit states and transitions. Makes retries, branching and human approval steps easier to reason about.",
+    "tags": [
+      "LLM",
+      "Agents",
+      "Python",
+      "Orchestration"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2025,
+    "kind": "tool"
+  },
+  {
+    "id": "pgvector",
+    "title": "pgvector",
+    "summary": "Vector search inside Postgres.",
+    "description": "Keeps embeddings next to the rest of the data, so filters and joins just work. Good enough for most RAG apps without another database.",
+    "tags": [
+      "RAG",
+      "PostgreSQL",
+      "Embeddings",
+      "Data"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2025,
+    "kind": "tool"
+  },
+  {
+    "id": "docker",
+    "title": "Docker",
+    "summary": "Containers for development and production.",
+    "description": "Same image on a laptop and in the cluster. Multi-stage builds keep images small.",
+    "tags": [
+      "Docker",
+      "DevOps",
+      "Kubernetes",
+      "CI"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2024,
+    "kind": "tool"
+  }
+]
