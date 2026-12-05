@@ -82,13 +82,20 @@
               </svg>
             </div>
 
-            <p class="scale" aria-label="Diffusion timestep: t equals 1000, noise, to t equals 0, signal">
-              <span aria-hidden="true">t = 1000</span>
-              <span class="scale__dots" aria-hidden="true"></span>
-              <span class="scale__tag" aria-hidden="true">noise → signal</span>
-              <span class="scale__line" aria-hidden="true"></span>
-              <span aria-hidden="true">t = 0</span>
-            </p>
+            <!--
+              Diffusion timestep scale. Static until src/hero/scrub.ts makes it a slider (the chip
+              becomes the thumb) once the portrait's dots are live; stays static if they never are.
+            -->
+            <div class="scale" data-scale role="img" aria-label="Diffusion timestep: t equals 1000, noise, to t equals 0, signal">
+              <span class="scale__end" aria-hidden="true">t = 1000</span>
+              <span class="scale__track" data-scale-track>
+                <span class="scale__dots" aria-hidden="true"></span>
+                <span class="scale__line" aria-hidden="true"></span>
+                <span class="scale__tag" data-scale-thumb aria-hidden="true">noise → signal</span>
+                <span class="scale__hint" data-scale-hint aria-hidden="true" hidden>drag to denoise</span>
+              </span>
+              <span class="scale__end" aria-hidden="true">t = 0</span>
+            </div>
 
             <div class="abstract">
               <div>

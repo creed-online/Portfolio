@@ -32,7 +32,7 @@ import {
 import { makeScatter, parseDots, type DotGrid, type DotsFile } from './dots'
 import { LENS, defaultCentre, lensView, localPoint, type LensState } from './lens'
 import { fragmentShader, vertexShader } from './shaders'
-import { TIMING, TOTAL, Timeline, crispOpacity, statusText } from './timeline'
+import { TIMING, TOTAL, Timeline, crispOpacity, progressToT, statusText } from './timeline'
 
 export interface PortraitOptions {
   /** Folder with the portrait assets. Default `${import.meta.env.BASE_URL}portrait/`. */
@@ -49,12 +49,39 @@ export interface PortraitOptions {
   label?: string
 }
 
+/**
+ * loading: no dots yet (setProgress is remembered). live: WebGL dots, scrubbable.
+ * static: fell back to the crisp image (no WebGL, no data, context lost); progress is fixed at 1.
+ */
+export type PortraitMode = 'loading' | 'live' | 'static'
+
+export interface PortraitState {
+  /** True while autoplay / replay is animating. */
+  playing: boolean
+  mode: PortraitMode
+}
+
+export type ProgressListener = (p: number, state: PortraitState) => void
+
 export interface PortraitHandle {
   dispose(): void
-  /** 0 = noise, 1 = assembled. Takes over from autoplay (for scroll-driving). */
+  /** 0 = noise, 1 = assembled. Takes over from autoplay (for scroll-driving and scrubbing). */
   setProgress(p: number): void
   /** Back to noise and play again. */
   replay(): void
+  /** Current progress, 0 = noise, 1 = assembled. */
+  progress(): number
+  /**
+   * Called with the progress whenever it changes (every autoplay frame, every setProgress) and
+   * when the mode changes. Also called once right away. Returns an unsubscribe function.
+   */
+  onProgress(cb: ProgressListener): () => void
+  /**
+   * Keep the caption out of aria-live (e.g. while the visitor drags a scrubber). The visible
+   * text still updates; turning it back off announces the final text once. Autoplay is always
+   * quiet until it finishes.
+   */
+  quietStatus(quiet: boolean): void
 }
 
 const INK = '#121212'
@@ -246,7 +273,32 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   let manual = false
   let autoplayed = false
   let lastStatus = ''
+  let quietUser = false
+  let quietNow = false
+  let announceTimer = 0
+  function updateLive(): void {
+    const quiet = quietUser || timeline.isPlaying
+    if (quiet === quietNow) return
+    quietNow = quiet
+    clearTimeout(announceTimer)
+    status!.setAttribute('aria-live', quiet ? 'off' : 'polite')
+    if (!quiet) {
+      // Re-insert the text so the live region announces the settled state once.
+      status!.textContent = ''
+      announceTimer = window.setTimeout(() => {
+        if (!disposed) status!.textContent = lastStatus
+      }, 60)
+    }
+  }
   let fallen = false
+  let mode: PortraitMode = 'loading'
+  const listeners = new Set<ProgressListener>()
+  const state = (): PortraitState => ({ playing: timeline.isPlaying, mode })
+  function emit(): void {
+    if (!listeners.size) return
+    const s = state()
+    for (const cb of listeners) cb(timeline.progress, s)
+  }
 
   const now = () => performance.now()
 
@@ -264,8 +316,10 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
       gl.renderer.domElement.style.visibility = show ? 'visible' : 'hidden'
       if (show) render()
     }
-    const s = statusText(grid ? grid.count : null, timeline.phase)
+    const s = statusText(grid ? grid.count : null, progressToT(p))
     if (s !== lastStatus) status!.textContent = lastStatus = s
+    updateLive()
+    emit()
   }
 
   function loop(): void {
@@ -289,13 +343,18 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   function fallback(): void {
     // Reduced motion, no WebGL, or no data: the crisp halftone, immediately.
     fallen = true
-    // Nothing to re-run once we show the static halftone.
+    mode = 'static'
+    hideReplay()
+    timeline.set(1)
+    apply()
+  }
+
+  function hideReplay(): void {
+    // Nothing to re-run once we show the static halftone (or the visitor asked for no motion).
     if (replayBtn) {
       replayBtn.hidden = true
       replayBtn.style.display = 'none'
     }
-    timeline.set(1)
-    apply()
   }
 
   function resize(): void {
@@ -325,7 +384,15 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   function start(file: DotsFile): void {
     if (disposed) return
     grid = parseDots(file)
-    if (reduced || !(gl = createGL(grid, opts.seed ?? 7))) return fallback()
+    if (!(gl = createGL(grid, opts.seed ?? 7))) return fallback()
+    mode = 'live'
+    if (reduced) {
+      // No autoplay: start on the finished halftone. The dots stay available for scrubbing,
+      // which is user-driven motion.
+      autoplayed = true
+      hideReplay()
+      if (!manual) timeline.set(1)
+    }
     const canvas = gl.renderer.domElement
     canvas.style.cssText = LAYER
     canvas.setAttribute('aria-hidden', 'true')
@@ -434,6 +501,19 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
 
   return {
     replay,
+    progress: () => timeline.progress,
+    quietStatus(quiet: boolean) {
+      if (disposed) return
+      quietUser = quiet
+      updateLive()
+    },
+    onProgress(cb: ProgressListener) {
+      listeners.add(cb)
+      cb(timeline.progress, state())
+      return () => {
+        listeners.delete(cb)
+      }
+    },
     setProgress(p: number) {
       // Works before the dots have loaded too; ignored once we've fallen back to the image.
       if (disposed || fallen) return
@@ -447,6 +527,8 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
       if (disposed) return
       disposed = true
       cancelAnimationFrame(raf)
+      clearTimeout(announceTimer)
+      listeners.clear()
       ac.abort()
       io?.disconnect()
       ro?.disconnect()

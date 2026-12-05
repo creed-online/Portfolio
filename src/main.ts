@@ -62,8 +62,10 @@ export const embeddedData: Promise<EmbeddedData> = loadEmbeddedData(base + DATA_
 async function mountPortraitLazy(): Promise<void> {
   const el = document.querySelector<HTMLElement>('#portrait')
   if (!el) return
-  const { mountPortrait } = await import('./portrait')
-  mountPortrait(el)
+  const [{ mountPortrait }, { mountScrub }] = await Promise.all([import('./portrait'), import('./hero/scrub')])
+  const portrait = mountPortrait(el)
+  const scale = document.querySelector<HTMLElement>('[data-scale]')
+  if (scale) mountScrub(scale, portrait) // the hero scale scrubs the portrait
   const frame = el.querySelector<HTMLElement>('[data-portrait-frame]')
   const fallback = el.querySelector<HTMLElement>('[data-portrait-fallback]')
   if (!frame || !fallback) return

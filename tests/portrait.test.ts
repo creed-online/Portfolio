@@ -12,6 +12,13 @@ import {
   easeOutExpo,
   progressToSeconds,
   statusText,
+  ASSEMBLY,
+  P_LANDED,
+  assembly,
+  landedShare,
+  meanFly,
+  progressForAssembly,
+  progressToT,
 } from '../src/portrait/timeline'
 
 const file = JSON.parse(rawDots) as DotsFile
@@ -142,6 +149,24 @@ describe('easing and per-dot progress', () => {
     const mid = crispOpacity((TIMING.imgDelay + TIMING.imgFade / 2) / TOTAL)
     expect(mid).toBeCloseTo(0.5)
   })
+
+  it('crisp image is fully in only at p = 1, so scrubbing back shows the dots', () => {
+    expect(TIMING.imgDelay + TIMING.imgFade).toBeCloseTo(TOTAL)
+    expect(crispOpacity(1)).toBe(1)
+    expect(crispOpacity(0.99)).toBeGreaterThan(0.99)
+    expect(crispOpacity(0.94)).toBeLessThan(0.9)
+    expect(crispOpacity(0.85)).toBeCloseTo(0.5)
+    expect(crispOpacity(0.7)).toBe(0)
+    expect(crispOpacity(0.5)).toBe(0)
+    // monotonic and continuous: no popping while scrubbing either way
+    let prev = 0
+    for (let i = 0; i <= 1000; i++) {
+      const v = crispOpacity(i / 1000)
+      expect(v).toBeGreaterThanOrEqual(prev)
+      expect(v - prev).toBeLessThan(0.01)
+      prev = v
+    }
+  })
 })
 
 describe('Timeline', () => {
@@ -199,10 +224,11 @@ describe('Timeline', () => {
   })
 
   it('formats the caption status', () => {
-    expect(statusText(2904, 'noise')).toBe('2,904 dots · t = 1000 · noise')
-    expect(statusText(2904, 'assembling')).toBe('2,904 dots · t = 1000 · noise')
-    expect(statusText(2904, 'done')).toBe('2,904 dots · t = 0 · denoised')
-    expect(statusText(null, 'done')).toBe('t = 0 · denoised')
+    expect(statusText(2904, 1000)).toBe('2,904 dots · t = 1000 · noise')
+    expect(statusText(2904, 500)).toBe('2,904 dots · t = 500 · denoising')
+    expect(statusText(2904, 1)).toBe('2,904 dots · t = 1 · denoising')
+    expect(statusText(2904, 0)).toBe('2,904 dots · t = 0 · denoised')
+    expect(statusText(null, 0)).toBe('t = 0 · denoised')
   })
 })
 
@@ -249,5 +275,49 @@ describe('lens geometry', () => {
 
   it('keyboard pins on the face', () => {
     expect(defaultCentre(300, 600)).toEqual({ x: 150, y: 200 })
+  })
+})
+
+describe('assembly (slider scale)', () => {
+  it('runs 0 -> 1, continuous and increasing', () => {
+    expect(assembly(0)).toBe(0)
+    expect(assembly(1)).toBe(1)
+    let prev = -1
+    for (let i = 0; i <= 2000; i++) {
+      const a = assembly(i / 2000)
+      // flat only for the first instant, before the earliest sampled delay
+      if (i > 10) expect(a).toBeGreaterThan(prev)
+      else expect(a).toBeGreaterThanOrEqual(prev)
+      if (i) expect(a - prev).toBeLessThan(0.01)
+      prev = a
+    }
+  })
+
+  it('reaches landedAt when the last dot lands, then the cross-fade tail', () => {
+    expect(assembly(P_LANDED)).toBeCloseTo(ASSEMBLY.landedAt, 6)
+    expect(landedShare(P_LANDED)).toBeCloseTo(1, 6)
+    expect(landedShare(P_LANDED - 0.05)).toBeLessThan(1)
+    expect(crispOpacity(P_LANDED)).toBeLessThan(0.02) // crisp image only after the dots land
+  })
+
+  it('meanFly uses the same easing as the shader', () => {
+    expect(meanFly(0)).toBe(0)
+    expect(meanFly(1)).toBe(1)
+    const p = 0.3
+    let sum = 0
+    for (let i = 0; i < 64; i++) sum += dotFly(p, ((i + 0.5) / 64) * TIMING.maxDelay)
+    expect(meanFly(p)).toBeCloseTo(sum / 64, 10)
+  })
+
+  it('progressForAssembly inverts assembly', () => {
+    for (const a of [0, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 1]) expect(assembly(progressForAssembly(a))).toBeCloseTo(a, 6)
+    expect(progressForAssembly(-1)).toBe(0)
+    expect(progressForAssembly(2)).toBe(1)
+  })
+
+  it('progressToT reads 1000 at noise, 0 when crisp', () => {
+    expect(progressToT(0)).toBe(1000)
+    expect(progressToT(1)).toBe(0)
+    expect(progressToT(progressForAssembly(0.5))).toBe(500)
   })
 })
