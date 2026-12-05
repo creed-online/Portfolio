@@ -5,6 +5,7 @@ import { pickNearest, type ScreenPoint } from '../latent/pick'
 import { EditorialPanel, type PanelContent } from '../ui/panel'
 import { prefersReducedMotion } from '../utils/motion'
 import { GLView, webgl2 } from './gl'
+import { showingText } from './announce'
 import { allocLabels, layoutLabels, MODE_CLUSTER, type Rect } from './labels'
 import { nearestNeighbours } from './neighbours'
 import { damp, dragRotation, rotationToward, swayYaw, type Rotation } from './rotation'
@@ -528,16 +529,21 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     reserved = { x: r.left - pr.left, y: r.top - pr.top, w: r.width, h: r.height }
     markDirty()
   }
-  const ro = new ResizeObserver(measure)
-  ro.observe(plot)
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const en of entries) visibleRatio = en.isIntersecting ? en.intersectionRatio || 0.01 : 0
-      if (running()) wake()
-    },
-    { threshold: [0, 0.25, 0.5] },
-  )
-  io.observe(plot)
+  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+  ro?.observe(plot)
+  // Without IntersectionObserver the figure counts as always visible.
+  const io =
+    typeof IntersectionObserver === 'undefined'
+      ? null
+      : new IntersectionObserver(
+          (entries) => {
+            for (const en of entries) visibleRatio = en.isIntersecting ? en.intersectionRatio || 0.01 : 0
+            if (running()) wake()
+          },
+          { threshold: [0, 0.25, 0.5] },
+        )
+  if (!io) visibleRatio = 1
+  io?.observe(plot)
   function onVisibility(): void {
     pageVisible = document.visibilityState !== 'hidden'
     wake()
@@ -571,6 +577,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (i < 0) return
     setHover(i, 'api')
     frameTo(i)
+    status.textContent = showingText(items[i].title)
   }
 
   return {
@@ -585,8 +592,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       cancelAnimationFrame(raf)
       raf = 0
       window.clearTimeout(idleTimer)
-      ro.disconnect()
-      io.disconnect()
+      ro?.disconnect()
+      io?.disconnect()
       input.removeEventListener('input', onInput)
       input.removeEventListener('keydown', onSearchKey)
       document.removeEventListener('keydown', onDocKey)

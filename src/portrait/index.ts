@@ -289,6 +289,11 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   function fallback(): void {
     // Reduced motion, no WebGL, or no data: the crisp halftone, immediately.
     fallen = true
+    // Nothing to re-run once we show the static halftone.
+    if (replayBtn) {
+      replayBtn.hidden = true
+      replayBtn.style.display = 'none'
+    }
     timeline.set(1)
     apply()
   }
@@ -406,11 +411,13 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
       keyboard = false
     }
     if (!keyboard) return
-    Object.assign(lens, defaultCentre(button.offsetWidth, button.offsetHeight), { pinned: true })
+    // Show the lens centred as a preview; aria-pressed stays false until Enter/Space pins it.
+    Object.assign(lens, defaultCentre(button.offsetWidth, button.offsetHeight), { hover: true })
     updateLens()
   })
   on(button, 'blur', () => {
     lens.pinned = false
+    lens.hover = false
     updateLens()
   })
   updateLens()

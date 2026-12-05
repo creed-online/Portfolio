@@ -25,6 +25,18 @@ export interface EditorialPanelOptions {
   host?: HTMLElement
 }
 
+/**
+ * Whether a pointerdown at `target` should close the open panel: only when it lands outside
+ * the panel and is not on the element that opened it (the opener's own press must not
+ * immediately close it again).
+ */
+export function isOutsidePress(target: Node | null, panel: Node, opener: Node | null): boolean {
+  if (!target) return false
+  if (panel.contains(target)) return false
+  if (opener && opener.contains(target)) return false
+  return true
+}
+
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
@@ -55,6 +67,7 @@ export class EditorialPanel {
   private readonly closeButton: HTMLButtonElement
   private returnFocus: HTMLElement | null = null
   private hideTimer = 0
+  private focusRaf = 0
   private openValue = false
   private currentId: string | null = null
 
@@ -89,6 +102,7 @@ export class EditorialPanel {
     this.nn.addEventListener('click', this.handleNeighbour)
     root.addEventListener('keydown', this.handleTrap)
     document.addEventListener('keydown', this.handleEsc)
+    document.addEventListener('pointerdown', this.handleOutside, true)
   }
 
   get isOpen(): boolean {
@@ -127,7 +141,10 @@ export class EditorialPanel {
     this.root.scrollTop = 0
     this.root.hidden = false
     this.openValue = true
-    requestAnimationFrame(() => {
+    cancelAnimationFrame(this.focusRaf)
+    this.focusRaf = requestAnimationFrame(() => {
+      this.focusRaf = 0
+      if (!this.openValue) return
       this.root.classList.add('is-open')
       this.title.focus({ preventScroll: true })
     })
@@ -136,6 +153,8 @@ export class EditorialPanel {
   close(): void {
     if (!this.openValue) return
     this.openValue = false
+    cancelAnimationFrame(this.focusRaf)
+    this.focusRaf = 0
     this.root.classList.remove('is-open')
     this.hideTimer = window.setTimeout(() => {
       this.root.hidden = true
@@ -151,6 +170,8 @@ export class EditorialPanel {
     this.nn.removeEventListener('click', this.handleNeighbour)
     this.root.removeEventListener('keydown', this.handleTrap)
     document.removeEventListener('keydown', this.handleEsc)
+    document.removeEventListener('pointerdown', this.handleOutside, true)
+    cancelAnimationFrame(this.focusRaf)
     window.clearTimeout(this.hideTimer)
     this.root.remove()
   }
@@ -161,6 +182,12 @@ export class EditorialPanel {
     const b = (e.target as Element | null)?.closest<HTMLButtonElement>('.fig-panel__nn-button')
     const id = b?.dataset.id
     if (id) this.opts.onNeighbour?.(id)
+  }
+
+  /** aria-modal: a press outside the sheet dismisses it and focus goes back to the opener. */
+  private handleOutside = (e: PointerEvent): void => {
+    if (!this.openValue) return
+    if (isOutsidePress(e.target as Node | null, this.root, this.returnFocus)) this.close()
   }
 
   private handleEsc = (e: KeyboardEvent): void => {

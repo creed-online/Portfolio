@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { isOutsidePress } from '../src/ui/panel'
+import { showingText } from '../src/figure/announce'
 import { CONTACT } from '../src/config'
 import { CONTACT_ORDER, contactLinks } from '../src/ui/contact'
 import { projectToScreen } from '../src/latent/pick'
@@ -32,5 +34,28 @@ describe('projectToScreen out param', () => {
     const out = { x: 0, y: 0, depth: 0 }
     expect(projectToScreen([0, 0, 0.5], id, 100, 50, out)).toBe(out)
     expect(out).toEqual({ x: 50, y: 25, depth: 0.5 })
+  })
+})
+
+describe('isOutsidePress', () => {
+  const contains = (inside: unknown[]) => ({ contains: (n: unknown) => inside.includes(n) }) as unknown as Node
+  const inner = {}
+  const opener = {}
+  const other = {}
+  const panel = contains([inner])
+  it('ignores presses inside the panel or on the opener', () => {
+    expect(isOutsidePress(inner as Node, panel, null)).toBe(false)
+    expect(isOutsidePress(opener as Node, panel, contains([opener]))).toBe(false)
+    expect(isOutsidePress(null, panel, null)).toBe(false)
+  })
+  it('closes for presses elsewhere', () => {
+    expect(isOutsidePress(other as Node, panel, contains([opener]))).toBe(true)
+    expect(isOutsidePress(other as Node, panel, null)).toBe(true)
+  })
+})
+
+describe('showingText', () => {
+  it('names the project', () => {
+    expect(showingText('Lattice')).toBe('Showing Lattice in Fig. 1')
   })
 })

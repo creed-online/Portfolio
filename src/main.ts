@@ -67,9 +67,12 @@ async function mountPortraitLazy(): Promise<void> {
     if (frame.querySelector('canvas')) {
       fallback.style.visibility = 'hidden'
       observer.disconnect()
+      window.clearTimeout(giveUp)
     }
   }
   const observer = new MutationObserver(hide)
+  // Reduced motion or no WebGL: the canvas never appears, so stop watching after a while.
+  const giveUp = window.setTimeout(() => observer.disconnect(), 10_000)
   observer.observe(frame, { childList: true })
   hide()
 }
@@ -85,6 +88,7 @@ function ensureFigure(): Promise<FigureHandle | null> {
     return mountFigure(host, data)
   })().catch((err: unknown) => {
     console.error(err)
+    figurePromise = null // let a later attempt retry
     return null
   })
   return figurePromise
