@@ -1,122 +1,113 @@
 [
   {
-    "id": "rag-assistant",
-    "title": "RAG Assistant",
-    "summary": "Chat with your own documents and get answers with sources.",
-    "description": "Ingests PDFs and web pages, splits them into chunks and stores embeddings in a vector database. Questions are answered by an LLM using the closest chunks, with citations back to the source page. Built with FastAPI and a small React front end.",
+    "id": "spok1",
+    "title": "spok1",
+    "summary": "An always-on personal agent system with code-enforced guardrails, open source.",
+    "description": "A Claude Code manager runs on a zero-inbound Azure VM; it plans, audits usage and dispatches sub-agent teams from Discord or any laptop, with one shared memory (Mem0). A guard hook sorts Bash, PowerShell, SQL and HTTP calls into risk tiers T0-T3, with approval cards and a hash-chained audit log (258 guard tests, 19 ms p95). The asyncio runtime has a scheduler, watchers, a usage governor and a dead-man switch; 391 tests.",
     "tags": [
-      "LLM",
-      "RAG",
-      "FastAPI",
-      "React"
+      "Python",
+      "Claude Code",
+      "MCP",
+      "asyncio",
+      "SQLite",
+      "Mem0",
+      "Azure"
     ],
     "links": {
       "demo": "",
-      "github": ""
+      "github": "https://github.com/creed-online/spok1"
     },
     "year": 2026,
     "kind": "project"
   },
   {
-    "id": "support-agent",
-    "title": "Support Triage Agent",
-    "summary": "An agent that reads support tickets and drafts replies.",
-    "description": "Uses tool calling to look up order data, search the help centre and draft a reply for a human to approve. Each step is logged so you can see why the agent did what it did. Runs as a queue worker in Node.",
+    "id": "argoes",
+    "title": "ARGOES",
+    "summary": "An agentic commerce platform that finds revenue opportunities and drafts campaigns, live at argoes.app.",
+    "description": "A multi-tenant engine models customer depletion across 10,000+ orders and surfaces replenishment, VIP upsell, flash deal and win-back opportunities; an LLM agent drafts the campaigns. Guardrails: a 25% minimum margin, separate human approve and execute steps, an audit trail, and AES-256-GCM for merchant credentials. Dispatch goes by email, WhatsApp and Razorpay links, with 3D dashboards in Three.js. It runs on Azure Container Apps.",
     "tags": [
-      "LLM",
-      "Agents",
-      "Tool Calling",
-      "Node"
-    ],
-    "links": {
-      "demo": "",
-      "github": ""
-    },
-    "year": 2025,
-    "kind": "project"
-  },
-  {
-    "id": "eval-harness",
-    "title": "LLM Eval Harness",
-    "summary": "Regression tests for prompts and models.",
-    "description": "Runs a set of saved prompts against different models and scores the answers with rules and an LLM judge. Results are stored per run so a prompt change that makes things worse shows up right away. Used in CI before each release.",
-    "tags": [
-      "LLM",
-      "Evaluation",
-      "Python",
-      "CI"
-    ],
-    "links": {
-      "demo": "",
-      "github": ""
-    },
-    "year": 2025,
-    "kind": "project"
-  },
-  {
-    "id": "saas-dashboard",
-    "title": "Analytics Dashboard",
-    "summary": "A multi-tenant SaaS dashboard with live charts.",
-    "description": "Next.js front end with a Node API and Postgres behind it. Handles sign-in, team workspaces and role-based access. Charts update over websockets as new events arrive.",
-    "tags": [
-      "TypeScript",
       "React",
-      "Node",
-      "PostgreSQL"
-    ],
-    "links": {
-      "demo": "",
-      "github": ""
-    },
-    "year": 2024,
-    "kind": "project"
-  },
-  {
-    "id": "fastapi-service",
-    "title": "Document Pipeline API",
-    "summary": "A FastAPI service for uploading and processing files.",
-    "description": "Accepts large uploads, pushes work onto a queue and reports progress to the client. Typed request and response models keep the React client and the API in sync. Deployed as a container with health checks.",
-    "tags": [
-      "FastAPI",
-      "Python",
       "TypeScript",
-      "API"
+      "Node.js",
+      "PostgreSQL",
+      "Prisma",
+      "LLM agents",
+      "Azure",
+      "Three.js"
+    ],
+    "links": {
+      "demo": "https://argoes.app",
+      "github": "https://github.com/creed-online/AI_Revenue_growth_Orchestrator"
+    },
+    "year": 2026,
+    "kind": "project"
+  },
+  {
+    "id": "cardvault",
+    "title": "CardVault",
+    "summary": "A Flutter app that turns card photos and voice notes into searchable contacts.",
+    "description": "Uses OCR plus AI transcription, including Hindi/Hinglish speech. Built at NewZenAlpha.",
+    "tags": [
+      "Flutter",
+      "Dart",
+      "OCR",
+      "speech-to-text",
+      "LLM"
     ],
     "links": {
       "demo": "",
       "github": ""
     },
-    "year": 2024,
+    "year": 2026,
     "kind": "project"
   },
   {
-    "id": "churn-model",
-    "title": "Churn Prediction",
-    "summary": "A model that flags customers likely to leave.",
-    "description": "Cleans usage data, builds features and trains gradient boosted trees with cross-validation. A notebook explains the main drivers and a small batch job scores customers every night. Metrics are tracked so drift is easy to spot.",
+    "id": "secureenv",
+    "title": "SecureEnv",
+    "summary": "An AI security agent for grey-box testing.",
+    "description": "Combines SAST, DAST and SCA and produces risk-ranked vulnerability reports. Built at NewZenAlpha.",
     "tags": [
-      "Machine Learning",
-      "Data",
+      "AI security",
+      "SAST",
+      "DAST",
+      "SCA",
+      "Python"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "project"
+  },
+  {
+    "id": "corp-project-manager",
+    "title": "CORP Project Manager",
+    "summary": "A REST API for team project management.",
+    "description": "30+ endpoints, hierarchical tasks, file attachments, 3-tier role-based access, email notifications.",
+    "tags": [
+      "Node.js",
+      "Express",
+      "MongoDB",
+      "JWT"
+    ],
+    "links": {
+      "demo": "",
+      "github": "https://github.com/creed-online/CORP-Project-Manager"
+    },
+    "year": 2026,
+    "kind": "project"
+  },
+  {
+    "id": "tender-watch",
+    "title": "Tender Watch",
+    "summary": "An automation that finds and sorts government tenders.",
+    "description": "A UiPath + Python pipeline that monitors GeM and CPPP, downloads tenders and classifies them by type, department and trade keywords. It handles 20-50+ tenders a day and saves 3-5 hours daily. Built during the Lifestyle Interiors internship.",
+    "tags": [
+      "UiPath",
       "Python",
-      "scikit-learn"
-    ],
-    "links": {
-      "demo": "",
-      "github": ""
-    },
-    "year": 2023,
-    "kind": "project"
-  },
-  {
-    "id": "k8s-platform",
-    "title": "Deploy Platform",
-    "summary": "Push-to-deploy setup on Kubernetes.",
-    "description": "Terraform creates the cluster and GitHub Actions builds and ships images. Each pull request gets its own preview environment. Prometheus and Grafana track errors and latency.",
-    "tags": [
-      "Kubernetes",
-      "Terraform",
-      "CI",
-      "DevOps"
+      "automation",
+      "classification"
     ],
     "links": {
       "demo": "",
@@ -126,15 +117,32 @@
     "kind": "project"
   },
   {
-    "id": "llm-apps",
-    "title": "LLM Application Design",
-    "summary": "Building features around language models that hold up in production.",
-    "description": "Prompt design, retrieval, tool calling, streaming and cost control. Knowing when a plain function beats a model call.",
+    "id": "raksh-india-portal",
+    "title": "Raksh India portal",
+    "summary": "The web portal and storefront for a wellness venture.",
+    "description": "A portal for Raksh CULT (community fitness events) and Raksh FIT (corporate wellness), plus a Shopify store, B2B outreach pipeline and the Raksh Index engagement benchmark.",
     "tags": [
-      "LLM",
+      "Shopify",
+      "web",
+      "SEO",
+      "B2B outreach"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2025,
+    "kind": "project"
+  },
+  {
+    "id": "rag",
+    "title": "RAG",
+    "summary": "Retrieval-augmented generation: chunking, embeddings and answers grounded in sources.",
+    "description": "Retrieval-augmented generation: chunking, embeddings and answers grounded in sources.",
+    "tags": [
       "RAG",
-      "Agents",
-      "Prompting"
+      "embeddings",
+      "LLM"
     ],
     "links": {
       "demo": "",
@@ -144,15 +152,14 @@
     "kind": "skill"
   },
   {
-    "id": "fullstack-web",
-    "title": "Full-Stack Web",
-    "summary": "TypeScript from the database to the browser.",
-    "description": "React, Node and FastAPI backends with typed APIs. Careful about state, caching and accessibility.",
+    "id": "multi-agent-orchestration",
+    "title": "Multi-agent orchestration",
+    "summary": "Planning, dispatching and reviewing work across teams of LLM agents.",
+    "description": "Planning, dispatching and reviewing work across teams of LLM agents.",
     "tags": [
-      "TypeScript",
-      "React",
-      "Node",
-      "FastAPI"
+      "agents",
+      "orchestration",
+      "LLM"
     ],
     "links": {
       "demo": "",
@@ -162,15 +169,14 @@
     "kind": "skill"
   },
   {
-    "id": "data-ml",
-    "title": "Data and ML",
-    "summary": "Turning messy data into models that get used.",
-    "description": "Feature engineering, model training, evaluation and embeddings. Comfortable with pandas, scikit-learn and PyTorch.",
+    "id": "ai-guardrails",
+    "title": "AI guardrails",
+    "summary": "Code-enforced limits on what agents can do: risk tiers, approvals and audit logs.",
+    "description": "Code-enforced limits on what agents can do: risk tiers, approvals and audit logs.",
     "tags": [
-      "Machine Learning",
-      "Data",
-      "Python",
-      "PyTorch"
+      "guardrails",
+      "security",
+      "agents"
     ],
     "links": {
       "demo": "",
@@ -180,15 +186,13 @@
     "kind": "skill"
   },
   {
-    "id": "cloud-infra",
-    "title": "Cloud and DevOps",
-    "summary": "Shipping and running software reliably.",
-    "description": "Docker, Kubernetes, Terraform and CI pipelines. Monitoring and alerts so problems are found before users find them.",
+    "id": "ocr-speech-to-text",
+    "title": "OCR & speech-to-text",
+    "summary": "Turning images and voice, including Hindi/Hinglish, into structured text.",
+    "description": "Turning images and voice, including Hindi/Hinglish, into structured text.",
     "tags": [
-      "Kubernetes",
-      "Terraform",
-      "DevOps",
-      "CI"
+      "OCR",
+      "speech-to-text"
     ],
     "links": {
       "demo": "",
@@ -198,57 +202,116 @@
     "kind": "skill"
   },
   {
-    "id": "langchain",
-    "title": "LangGraph",
-    "summary": "Graph-based orchestration for multi-step agents.",
-    "description": "Used to model agent workflows as explicit states and transitions. Makes retries, branching and human approval steps easier to reason about.",
+    "id": "llm-apis",
+    "title": "LLM APIs (Claude, Groq)",
+    "summary": "Building on the Claude and Groq APIs: tool calling, prompts and cost control.",
+    "description": "Building on the Claude and Groq APIs: tool calling, prompts and cost control.",
     "tags": [
-      "LLM",
-      "Agents",
-      "Python",
-      "Orchestration"
+      "Claude",
+      "Groq",
+      "LLM"
     ],
     "links": {
       "demo": "",
       "github": ""
     },
-    "year": 2025,
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "claude-code-mcp",
+    "title": "Claude Code & MCP",
+    "summary": "Claude Code as an agent runtime, extended with MCP servers.",
+    "description": "Claude Code as an agent runtime, extended with MCP servers.",
+    "tags": [
+      "Claude Code",
+      "MCP"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
     "kind": "tool"
   },
   {
-    "id": "pgvector",
-    "title": "pgvector",
-    "summary": "Vector search inside Postgres.",
-    "description": "Keeps embeddings next to the rest of the data, so filters and joins just work. Good enough for most RAG apps without another database.",
+    "id": "postgres-supabase",
+    "title": "PostgreSQL & Supabase",
+    "summary": "Relational data, migrations and hosted Postgres.",
+    "description": "Relational data, migrations and hosted Postgres.",
     "tags": [
-      "RAG",
       "PostgreSQL",
-      "Embeddings",
-      "Data"
+      "Supabase"
     ],
     "links": {
       "demo": "",
       "github": ""
     },
-    "year": 2025,
+    "year": 2026,
     "kind": "tool"
   },
   {
     "id": "docker",
     "title": "Docker",
-    "summary": "Containers for development and production.",
-    "description": "Same image on a laptop and in the cluster. Multi-stage builds keep images small.",
+    "summary": "Containers for local development and deployment.",
+    "description": "Containers for local development and deployment.",
     "tags": [
-      "Docker",
-      "DevOps",
-      "Kubernetes",
-      "CI"
+      "Docker"
     ],
     "links": {
       "demo": "",
       "github": ""
     },
-    "year": 2024,
+    "year": 2026,
+    "kind": "tool"
+  },
+  {
+    "id": "azure",
+    "title": "Azure",
+    "summary": "VMs and Container Apps for running products in production.",
+    "description": "VMs and Container Apps for running products in production.",
+    "tags": [
+      "Azure",
+      "cloud"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "tool"
+  },
+  {
+    "id": "threejs",
+    "title": "Three.js",
+    "summary": "3D dashboards and visuals in the browser.",
+    "description": "3D dashboards and visuals in the browser.",
+    "tags": [
+      "Three.js",
+      "WebGL"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "tool"
+  },
+  {
+    "id": "n8n-uipath",
+    "title": "n8n & UiPath",
+    "summary": "Workflow and RPA automation.",
+    "description": "Workflow and RPA automation.",
+    "tags": [
+      "n8n",
+      "UiPath",
+      "automation"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
     "kind": "tool"
   }
 ]
