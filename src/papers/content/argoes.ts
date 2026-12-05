@@ -16,10 +16,10 @@ export const argoes: PaperContent = {
   claim: 'An AI revenue engine that spots which customers are about to run out, drafts the campaign, and waits for a human to approve it.',
   author: 'V. K. Saxena — design, build, deploy · 2026',
   figure: 'the merchant dashboard',
-  // [R] multi-tenant; depletion across 10,000+ orders; four opportunity types; LLM agent drafts;
+  // [R] multi-tenant; depletion across 10,000 orders; four opportunity types; LLM agent drafts;
   // policy engine; human approve; SMTP, WhatsApp Business API, Razorpay payment links
   abstract:
-    'ARGOES models how fast each customer uses up what they bought, across 10,000+ orders, and turns that into four kinds of opportunity: replenishment, VIP upsell, flash deals and win-back. An LLM agent drafts the campaign; a policy engine checks it; a human approves it; then it goes out by email, WhatsApp or a Razorpay payment link.',
+    'ARGOES models how fast each customer uses up what they bought, across 10,000 orders, and turns that into four kinds of opportunity: replenishment, VIP upsell, flash deals and win-back. An LLM agent drafts the campaign; a policy engine checks it; a human approves it; then it goes out by email, WhatsApp or a Razorpay payment link.',
   // [GH] built for D2C merchants; finds replenishment and re-engagement opportunities; policy
   // engine "prevents margin-destroying discounts"
   problem:
@@ -47,7 +47,7 @@ export const argoes: PaperContent = {
     body: 'The model proposes; it never sends. A policy engine rejects any offer that would take the margin below 25%. Approving a campaign and executing it are two separate actions by the merchant, so nothing goes out on a single click. Every decision is written to an audit trail that can’t be edited, and merchant credentials are encrypted with AES-256-GCM.',
   },
   results: [
-    { value: '10k+', label: 'orders modelled' },
+    { value: '10k', label: 'orders tested on' },
     { value: '4', label: 'opportunity types' },
     { value: '25%', label: 'minimum margin, enforced' },
     { value: '3', label: 'dispatch channels' },
@@ -55,13 +55,13 @@ export const argoes: PaperContent = {
   notes: [
     // [R] 3D Three.js dashboards; Azure Container Apps, Docker, GitHub Actions
     'Dashboards are drawn in 3D with Three.js. It runs on Azure Container Apps, built with Docker and shipped by GitHub Actions.',
-    // [R] internal Smart India Hackathon entry, Jaipur National University
-    'Entered in the internal round of Smart India Hackathon 2026 at Jaipur National University.',
+    // [R] winner, internal Smart India Hackathon 2026, Jaipur National University
+    'Won the internal Smart India Hackathon 2026 at Jaipur National University.',
   ],
   // [R] stack line; [GH] Express, Groq
   stack: ['React', 'TypeScript', 'Node.js', 'Express', 'PostgreSQL', 'Prisma', 'Docker', 'Azure Container Apps', 'GitHub Actions', 'Razorpay', 'WhatsApp Business API', 'Three.js', 'Groq + Claude'],
   facts: [
-    '[R] models customer depletion across 10,000+ orders',
+    '[R] models customer depletion across 10,000 orders',
     '[R] four (4) opportunity types (replenishment, VIP upsell, flash deals, win-back)',
     '[R] a policy engine enforcing a 25% minimum margin',
     '[R] multi-channel dispatch (SMTP, WhatsApp Business API, Razorpay payment links): 3 channels',

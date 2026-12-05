@@ -24,7 +24,7 @@
     "id": "argoes",
     "title": "ARGOES",
     "summary": "An agentic commerce platform that finds revenue opportunities and drafts campaigns, live at argoes.app.",
-    "description": "A multi-tenant engine models customer depletion across 10,000+ orders and surfaces replenishment, VIP upsell, flash deal and win-back opportunities; an LLM agent drafts the campaigns. Guardrails: a 25% minimum margin, separate human approve and execute steps, an audit trail, and AES-256-GCM for merchant credentials. Dispatch goes by email, WhatsApp and Razorpay links, with 3D dashboards in Three.js. It runs on Azure Container Apps.",
+    "description": "A multi-tenant engine models customer depletion across 10,000 orders and surfaces replenishment, VIP upsell, flash deal and win-back opportunities; an LLM agent drafts the campaigns. Guardrails: a 25% minimum margin, separate human approve and execute steps, an audit trail, and AES-256-GCM for merchant credentials. Dispatch goes by email, WhatsApp and Razorpay links, with 3D dashboards in Three.js. It runs on Azure Container Apps.",
     "tags": [
       "React",
       "TypeScript",

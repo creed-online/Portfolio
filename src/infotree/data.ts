@@ -68,7 +68,7 @@ export function buildInfotree(contact: ContactInfo, base = '/', projects: readon
     {
       key: 'A',
       name: 'Education',
-      leaves: [{ title: 'B.Tech, Computer Science', meta: 'Jaipur National University · 2024–2028', href: '#', kind: 'edu' }],
+      leaves: [{ title: 'B.Tech, Computer Science', meta: 'Jaipur National University · 2024–2028 · CGPA 7.9', href: '#', kind: 'edu' }],
     },
     {
       key: 'B',
@@ -76,7 +76,7 @@ export function buildInfotree(contact: ContactInfo, base = '/', projects: readon
       // TODO(owner): add certifications with verify URLs when available.
       leaves: [
         { title: 'UiPath Hack-a-Bot — 3rd overall', meta: 'UiPath · 2024 · 1st among first-years', href: '#', kind: 'cert' },
-        { title: 'Smart India Hackathon (internal)', meta: 'Jaipur National University · 2026 · with ARGOES', href: '#', kind: 'cert' },
+        { title: 'Smart India Hackathon — winner', meta: 'Internal round · 2026 · with ARGOES', href: '#', kind: 'cert' },
         { title: 'Raksh India — Udyam registered', meta: 'Govt. of India · micro-enterprise', href: '#', kind: 'cert' },
       ],
     },
