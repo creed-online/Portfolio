@@ -32,8 +32,8 @@ Synced with [prd.md](prd.md) on 2026-12-05. Speed-first: Claude builds, the owne
 - [x] Generated JSON committed (the site never needs Python at build time)
 
 ## 🎨 C. Design brief
-- [ ] Research 6–8 top WebGL / AI-engineer portfolios
-- [ ] `docs/design.md`: palette, fonts, HUD style, layout, motion rules
+- [x] Research 6–8 top WebGL / AI-engineer portfolios
+- [x] `docs/design.md`: palette, fonts, HUD style, layout, motion rules
 
 ## 🔨 D. Latent space, transition, search, sections, deploy (Scenes C–E)
 - [ ] Name → latent transition (`uProgress2`, 30–45% scroll); other particles fade to stars
