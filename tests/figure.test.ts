@@ -364,18 +364,24 @@ describe('rotated fit', () => {
   const fit = worldFit(aspect, 25, D)
   const box = { l: MARGINS.left * 100, r: 100 - MARGINS.right * 100, t: MARGINS.top * 100, b: 100 - MARGINS.bottom * 100 }
 
-  function project(yaw: number, pitch: number, useFit: boolean) {
+  type Pos = readonly (readonly number[])[]
+  const dataPos: Pos = data.items.map((it) => it.position)
+  // Corners of the full [-1, 1]^3 cube: the worst case any embedding can produce.
+  const cube: Pos = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z])))
+
+  function project(yaw: number, pitch: number, useFit: boolean, positions: Pos = dataPos) {
     const m = new Matrix4().makeRotationFromEuler(new Euler(pitch, yaw, 0)).setPosition(fit.ox, fit.oy, 0)
-    const world = new Float32Array(data.items.length * 3)
-    data.items.forEach((it, i) => {
-      const v = new Vector3(it.position[0] * fit.sx, it.position[1] * fit.sy, it.position[2] * fit.sz).applyMatrix4(m)
+    const n = positions.length
+    const world = new Float32Array(n * 3)
+    positions.forEach((pos, i) => {
+      const v = new Vector3(pos[0] * fit.sx, pos[1] * fit.sy, pos[2] * fit.sz).applyMatrix4(m)
       world.set([v.x, v.y, v.z], i * 3)
     })
-    const f = useFit ? fitDistanceFactor(world, data.items.length, fit, D) : 1
+    const f = useFit ? fitDistanceFactor(world, n, fit, D) : 1
     const cam = new PerspectiveCamera(25, aspect, 0.1, 100)
     cam.position.set(0, 0, D * f)
     cam.updateMatrixWorld()
-    const pts = data.items.map((_, i) => new Vector3(world[i * 3], world[i * 3 + 1], world[i * 3 + 2]).project(cam))
+    const pts = positions.map((_, i) => new Vector3(world[i * 3], world[i * 3 + 1], world[i * 3 + 2]).project(cam))
     return { f, pts: pts.map((v) => ({ x: ((v.x + 1) / 2) * 100, y: ((1 - v.y) / 2) * 100 })) }
   }
 
@@ -391,17 +397,20 @@ describe('rotated fit', () => {
       [MAX_YAW, -MAX_PITCH],
       [-MAX_YAW, -MAX_PITCH],
     ]) {
-      const { f, pts } = project(yaw, pitch, true)
-      expect(f).toBeGreaterThanOrEqual(1)
-      for (const p of pts) {
-        expect(p.x).toBeGreaterThanOrEqual(box.l - 1e-6)
-        expect(p.x).toBeLessThanOrEqual(box.r + 1e-6)
-        expect(p.y).toBeGreaterThanOrEqual(box.t - 1e-6)
-        expect(p.y).toBeLessThanOrEqual(box.b + 1e-6)
+      for (const positions of [dataPos, cube]) {
+        const { f, pts } = project(yaw, pitch, true, positions)
+        expect(f).toBeGreaterThanOrEqual(1)
+        for (const p of pts) {
+          expect(p.x).toBeGreaterThanOrEqual(box.l - 1e-6)
+          expect(p.x).toBeLessThanOrEqual(box.r + 1e-6)
+          expect(p.y).toBeGreaterThanOrEqual(box.t - 1e-6)
+          expect(p.y).toBeLessThanOrEqual(box.b + 1e-6)
+        }
       }
     }
-    // Without the fit, some point would leave the box (this is what the fit is for).
-    const raw = project(MAX_YAW, -MAX_PITCH, false)
+    // Without the fit, the worst-case cube leaves the box (this is what the fit is for).
+    // Uses the cube, not the real data, so the check doesn't depend on one embedding run.
+    const raw = project(MAX_YAW, -MAX_PITCH, false, cube)
     expect(raw.pts.some((p) => p.x < box.l || p.x > box.r || p.y < box.t || p.y > box.b)).toBe(true)
   })
 })
