@@ -14,6 +14,14 @@ describe('committed projects.embedded.json', () => {
     for (const it of data.items) expect(it.embedding).toHaveLength(384);
   });
 
+  it('gives every project a live link or a public repo', () => {
+    const missing = data.items
+      .filter((it) => it.kind === 'project')
+      .filter((it) => !/^https?:\/\//.test(it.links?.demo ?? '') && !/^https?:\/\//.test(it.links?.github ?? ''))
+      .map((it) => it.id);
+    expect(missing).toEqual([]);
+  });
+
   it('keeps every position within [-1, 1]', () => {
     for (const it of data.items) for (const v of it.position) expect(Math.abs(v)).toBeLessThanOrEqual(1);
   });

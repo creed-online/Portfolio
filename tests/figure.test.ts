@@ -306,7 +306,7 @@ describe('search integration', () => {
     expect(s.best).not.toBeNull()
     expect(s.ranked).toContain('spok1')
     const best = data.items.find((it) => it.id === s.best)!
-    expect(best.cluster).toBe(data.clusters.find((c) => c.name === 'Agents & Automation')!.id)
+    expect(best.cluster).toBe(data.clusters.find((c) => c.name === 'Agents & Products')!.id)
   })
 
   it('treats a blank query as no search and an unmatched one as all-dim', () => {

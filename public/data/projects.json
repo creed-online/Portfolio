@@ -43,44 +43,6 @@
     "kind": "project"
   },
   {
-    "id": "cardvault",
-    "title": "CardVault",
-    "summary": "A Flutter app that turns card photos and voice notes into searchable contacts.",
-    "description": "Uses OCR plus AI transcription, including Hindi/Hinglish speech. Built at NewZenAlpha.",
-    "tags": [
-      "Flutter",
-      "Dart",
-      "OCR",
-      "speech-to-text",
-      "LLM"
-    ],
-    "links": {
-      "demo": "",
-      "github": ""
-    },
-    "year": 2026,
-    "kind": "project"
-  },
-  {
-    "id": "secureenv",
-    "title": "SecureEnv",
-    "summary": "An AI security agent for grey-box testing.",
-    "description": "Combines SAST, DAST and SCA and produces risk-ranked vulnerability reports. Built at NewZenAlpha.",
-    "tags": [
-      "AI security",
-      "SAST",
-      "DAST",
-      "SCA",
-      "Python"
-    ],
-    "links": {
-      "demo": "",
-      "github": ""
-    },
-    "year": 2026,
-    "kind": "project"
-  },
-  {
     "id": "hireturant",
     "title": "HireTurant",
     "summary": "A hiring marketplace that puts pre-vetted, verified candidates in front of employers in minutes.",
@@ -115,24 +77,6 @@
       "github": "https://github.com/creed-online/CORP-Project-Manager"
     },
     "year": 2026,
-    "kind": "project"
-  },
-  {
-    "id": "tender-watch",
-    "title": "Tender Watch",
-    "summary": "An automation that finds and sorts government tenders.",
-    "description": "A UiPath + Python pipeline that monitors GeM and CPPP, downloads tenders and classifies them by type, department and trade keywords. It handles 20-50+ tenders a day and saves 3-5 hours daily. Built during the Lifestyle Interiors internship.",
-    "tags": [
-      "UiPath",
-      "Python",
-      "automation",
-      "classification"
-    ],
-    "links": {
-      "demo": "",
-      "github": ""
-    },
-    "year": 2025,
     "kind": "project"
   },
   {
