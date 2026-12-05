@@ -8,14 +8,9 @@ import { CONTACT, DATA_URL, PORTRAIT_FALLBACK } from './config'
 import { loadEmbeddedData, type EmbeddedData } from './data/projects'
 import { contactLinks, renderContact } from './ui/contact'
 import type { FigureHandle } from './figure'
-import {
-  buildWorkRows,
-  isPlainClick,
-  latentCaption,
-  renderLatentIndex,
-  renderWorkRows,
-  rowProjectId,
-} from './ui/work'
+import { figLetter, mountWorkPreview, type PreviewEntry } from './ui/preview'
+import { buildWorkRows, latentCaption, renderLatentIndex, renderWorkRows } from './ui/work'
+import { isSearchShortcut } from './ui/shortcut'
 
 const base = import.meta.env.BASE_URL
 
@@ -34,7 +29,16 @@ function initPortraitFallback(): void {
 
 function renderData(data: EmbeddedData): void {
   const work = document.querySelector<HTMLElement>('[data-work-list]')
-  if (work) renderWorkRows(work, buildWorkRows(data))
+  if (work) {
+    const rows = buildWorkRows(data)
+    renderWorkRows(work, rows)
+    const entries = new Map<string, PreviewEntry>(
+      rows
+        .filter((r) => r.url)
+        .map((r, i) => [r.id, { id: r.id, caption: `fig. ${figLetter(i)} — ${r.url!.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} ↗` }]),
+    )
+    mountWorkPreview(work, entries, base)
+  }
   const index = document.querySelector<HTMLElement>('[data-latent-index]')
   if (index) renderLatentIndex(index, data)
   const caption = document.querySelector<HTMLElement>('[data-latent-caption]')
@@ -113,23 +117,24 @@ function watchLatent(): void {
   io.observe(section)
 }
 
-/** A click on a work row scrolls to Fig. 1 and highlights that project in it. */
-function wireWorkRows(): void {
-  const list = document.querySelector<HTMLElement>('[data-work-list]')
-  if (!list) return
-  list.addEventListener('click', (e) => {
-    const id = rowProjectId(e.target)
-    if (!id || !isPlainClick(e)) return
+/**
+ * The one place for the search shortcut: `/` or Ctrl/Cmd+K anywhere (except while typing in
+ * another field) scrolls to Fig. 1, mounts it if needed and focuses its search.
+ */
+function wireSearchShortcut(): void {
+  document.addEventListener('keydown', (e) => {
+    const search = document.querySelector('#figure-1 input[type="search"]')
+    if (!isSearchShortcut(e, document.activeElement, search)) return
     e.preventDefault()
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     document.querySelector('#latent')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
-    void ensureFigure().then((fig) => fig?.focusItem(id))
+    void ensureFigure().then((fig) => fig?.focusSearch())
   })
 }
 
 function boot(): void {
   initPortraitFallback()
-  wireWorkRows()
+  wireSearchShortcut()
   watchLatent()
   mountPortraitLazy().catch((err: unknown) => console.error(err))
   const infotree = document.querySelector<HTMLElement>('[data-infotree]')

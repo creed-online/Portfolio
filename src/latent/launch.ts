@@ -1,0 +1,39 @@
+/** Search to launch: "open argoes" + Enter opens the project. Pure. */
+
+import { projectUrl, urlHost, type Linkable } from '../data/links'
+
+export interface LaunchQuery {
+  /** The query with a leading "open " removed (and trimmed). */
+  query: string
+  /** True when the visitor typed "open …". */
+  explicitOpen: boolean
+}
+
+const OPEN_PREFIX = /^\s*open\s+/i
+
+export function parseLaunch(q: string): LaunchQuery {
+  const explicitOpen = OPEN_PREFIX.test(q)
+  return { query: (explicitOpen ? q.replace(OPEN_PREFIX, '') : q).trim(), explicitOpen }
+}
+
+export type LaunchTarget = { kind: 'open'; url: string } | { kind: 'focus'; id: string } | null
+
+export interface LaunchItem extends Linkable {
+  id: string
+  kind: string
+}
+
+/** What Enter does for the current search: open the best project, turn to the best item, or nothing. */
+export function launchTarget(state: { best: string | null }, items: readonly LaunchItem[]): LaunchTarget {
+  if (!state.best) return null
+  const it = items.find((x) => x.id === state.best)
+  if (!it) return null
+  const url = it.kind === 'project' ? projectUrl(it) : null
+  return url ? { kind: 'open', url } : { kind: 'focus', id: it.id }
+}
+
+/** The hint under the search input, without the ↵ glyph: "open argoes.app", "show in figure" or "". */
+export function launchHint(target: LaunchTarget): string {
+  if (!target) return ''
+  return target.kind === 'open' ? `open ${urlHost(target.url)}` : 'show in figure'
+}

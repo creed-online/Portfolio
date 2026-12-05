@@ -1,4 +1,5 @@
 import type { EmbeddedData, EmbeddedProject } from '../data/projects'
+import { linkKind, projectUrl, urlHost, type LinkKind } from '../data/links'
 import { cosine } from '../data/vectors'
 
 /**
@@ -31,6 +32,11 @@ export interface WorkRow {
   neighbour: string
   cluster: string
   year: number
+  /** Where the row opens (projectUrl), or null. */
+  url: string | null
+  kind: LinkKind | null
+  /** e.g. "argoes.app", for the preview caption. */
+  host: string
 }
 
 /** Rows for the work index: projects only, newest first, each with its nearest neighbour. */
@@ -46,6 +52,9 @@ export function buildWorkRows(data: EmbeddedData): WorkRow[] {
       neighbour: nearestNeighbour(it, data.items)?.title ?? '—',
       cluster: clusterName.get(it.cluster) ?? '—',
       year: it.year,
+      url: projectUrl(it),
+      kind: linkKind(it),
+      host: urlHost(projectUrl(it) ?? ''),
     }))
 }
 
@@ -57,17 +66,33 @@ function span(className: string, text: string, label?: string): HTMLSpanElement 
   return s
 }
 
-/** Replaces the children of the work list (`<ol>`) with one linked row per entry. */
-export function renderWorkRows(list: HTMLElement, rows: readonly WorkRow[], href = '#latent'): void {
+/** The mono tag at the end of a row's title: "LIVE ↗", "REPO ↗" or "". */
+export function rowTag(kind: LinkKind | null): string {
+  return kind === 'live' ? 'LIVE ↗' : kind === 'repo' ? 'REPO ↗' : ''
+}
+
+/**
+ * Replaces the children of the work list (`<ol>`) with one row per entry. Each row is the link
+ * itself: it opens the project in a new tab. Rows without a link fall back to Fig. 1.
+ */
+export function renderWorkRows(list: HTMLElement, rows: readonly WorkRow[]): void {
   const items = rows.map((row) => {
     const li = document.createElement('li')
     const a = document.createElement('a')
     a.className = 'work__row'
-    a.href = href
     a.dataset.projectId = row.id
+    const title = span('work__title', row.title)
+    if (row.url) {
+      a.href = row.url
+      a.target = '_blank'
+      a.rel = 'noopener'
+      title.append(' ', span('work__tag', rowTag(row.kind)), span('visually-hidden', ' (opens in a new tab)'))
+    } else {
+      a.href = '#latent'
+    }
     a.append(
       span('work__n', row.n),
-      span('work__title', row.title),
+      title,
       span('work__nn', `→ ${row.neighbour}`, 'Nearest neighbour'),
       span('work__cluster', row.cluster, 'Cluster'),
       span('work__year', String(row.year), 'Year'),
@@ -97,16 +122,4 @@ export function renderLatentIndex(container: HTMLElement, data: EmbeddedData): v
     ul.append(li)
   }
   container.replaceChildren(heading, ul)
-}
-
-/** True for a plain left click: no modifier keys, so "open in new tab" and friends keep working. */
-export function isPlainClick(e: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>): boolean {
-  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
-}
-
-/** The project id of the work row a click landed on, or null. Works with any element inside the row. */
-export function rowProjectId(target: EventTarget | null): string | null {
-  const el = target as { closest?: (sel: string) => { dataset?: DOMStringMap } | null } | null
-  const row = el && typeof el.closest === 'function' ? el.closest('[data-project-id]') : null
-  return row?.dataset?.projectId ?? null
 }

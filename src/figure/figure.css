@@ -146,6 +146,7 @@
   top: 14px;
   left: 16px;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
   padding: 4px 6px 4px 2px;
@@ -192,6 +193,28 @@
   display: none;
 }
 
+/* Live hint under the input: "↵ open argoes.app" or "↵ show in figure". Always takes its line
+   so the search row (a reserved area for label layout) keeps one height. */
+.fig1__hint {
+  flex-basis: 100%;
+  min-height: 18px;
+  margin: 4px 0 0 18px;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  color: var(--fig-muted);
+}
+
+.fig1__hint-key {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  background: var(--fig-hot);
+  color: var(--fig-ink);
+  text-align: center;
+}
+
 /* Hover card */
 .fig1__card {
   position: absolute;
@@ -202,8 +225,14 @@
   padding: 10px 12px 12px;
   background: var(--fig-paper);
   border: 1.5px solid var(--fig-ink);
-  pointer-events: none;
+  /* Accepts pointer events for its buttons; the figure keeps the hover alive over it. */
+  pointer-events: auto;
+  cursor: default;
   visibility: hidden;
+}
+
+.fig1__card.has-link {
+  padding-right: 40px;
 }
 
 .fig1__card.is-shown {
@@ -234,6 +263,94 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Project card: "click → argoes.app ↗", the square `i` (details), and on touch Open / Details. */
+.fig1__card-launch {
+  display: none;
+  margin: 8px 0 0;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--fig-muted-2);
+}
+
+.fig1__card.has-link .fig1__card-launch {
+  display: block;
+}
+
+.fig1__card-info {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fig1__card.has-link .fig1__card-info {
+  display: block;
+}
+
+.fig1__card-info:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.fig1__card-actions {
+  display: none;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fig1__card.is-tap {
+  padding-right: 12px;
+}
+
+.fig1__card.is-tap .fig1__card-actions {
+  display: flex;
+}
+
+.fig1__card.is-tap .fig1__card-launch,
+.fig1__card.is-tap .fig1__card-info {
+  display: none;
+}
+
+.fig1__card-open,
+.fig1__card-details {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  font-family: var(--fig-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.fig1__card-open {
+  background: var(--fig-hot);
+  border-color: var(--fig-hot);
+  color: var(--fig-ink);
+}
+
+.fig1__card-details {
+  background: var(--fig-paper);
+  color: var(--fig-ink);
 }
 
 /* Visually hidden (status line, keyboard list) */
@@ -329,6 +446,37 @@
 .fig-panel__title:focus {
   /* Programmatic focus target on open; not interactive, so no ring. */
   outline: none;
+}
+
+/* "Open live ↗" / "View repo ↗": ink on an infrared chip, right under the title. */
+.fig-panel__open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 18px;
+  padding: 0 16px;
+  background: #ff2e4d;
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.fig-panel__open[hidden] {
+  display: none;
+}
+
+.fig-panel__open:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.fig-panel__open:focus-visible {
+  outline: 2px solid var(--fig-ink);
+  outline-offset: 2px;
 }
 
 .fig-panel__summary {
@@ -499,6 +647,22 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-link {
+  color: var(--fig-ink);
+  text-underline-offset: 2px;
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-link:focus-visible {
+  outline: 1.5px solid var(--fig-ink);
+  outline-offset: 1px;
+  background: var(--fig-rule);
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-link + .fig1__list-button {
+  display: inline-block;
+  width: auto;
 }
 
 .fig1__sr-focusable:focus-within .fig1__list-button {

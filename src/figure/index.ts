@@ -1,5 +1,7 @@
 import './figure.css'
+import { projectUrl, urlHost } from '../data/links'
 import type { EmbeddedData, EmbeddedProject } from '../data/projects'
+import { launchHint, launchTarget, parseLaunch } from '../latent/launch'
 import { clusterCentroids } from '../latent/clusters'
 import { pickNearest, type ScreenPoint } from '../latent/pick'
 import { EditorialPanel, type PanelContent } from '../ui/panel'
@@ -26,6 +28,8 @@ export interface FigureHandle {
   search(q: string): string[]
   /** Highlight an item, anchor the hover card on it and turn the figure towards it. */
   focusItem(id: string): void
+  /** Focus the search input (the page-wide `/` and Ctrl/Cmd+K shortcut lives in main.ts). */
+  focusSearch(): void
 }
 
 const PICK_RADIUS_PX = 14
@@ -34,8 +38,11 @@ const CLICK_SLOP_PX = 5
 const ROTATE_LAMBDA = 9
 const SWAY_LAMBDA = 1.5
 const IDLE_AFTER_MS = 1800
+/** Grace period for the pointer to travel from a dot to its card before the card hides. */
+const CARD_GRACE_MS = 220
 
-type HoverSource = 'pointer' | 'focus' | 'api'
+/** 'tap': a first touch on a project dot; the card shows Open / Details, a second tap opens. */
+type HoverSource = 'pointer' | 'focus' | 'api' | 'tap'
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag)
@@ -44,10 +51,9 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, tex
   return n
 }
 
-function isEditable(el: Element | null): boolean {
-  if (!el) return false
-  const tag = el.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el as HTMLElement).isContentEditable
+/** Opens a project in a new tab. Call it synchronously inside the click or key gesture. */
+function openUrl(url: string): void {
+  window.open(url, '_blank', 'noopener')
 }
 
 /**
@@ -91,15 +97,32 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   input.spellcheck = false
   input.placeholder = `search ${n} vectors…`
   input.setAttribute('aria-describedby', `${searchId}-status`)
-  input.setAttribute('aria-keyshortcuts', '/')
-  searchRow.append(searchLabel, prompt, input)
+  input.setAttribute('aria-keyshortcuts', '/ Control+K Meta+K')
+  const hint = h('p', 'fig1__hint')
+  hint.setAttribute('aria-hidden', 'true') // the status line announces the same thing
+  searchRow.append(searchLabel, prompt, input, hint)
 
   const card = h('div', 'fig1__card')
   card.setAttribute('aria-hidden', 'true')
   const cardMeta = h('p', 'fig1__card-meta')
   const cardTitle = h('p', 'fig1__card-title')
   const cardSummary = h('p', 'fig1__card-summary')
-  card.append(cardMeta, cardTitle, cardSummary)
+  const cardLaunch = h('p', 'fig1__card-launch')
+  const cardInfo = h('button', 'fig1__card-info', 'i')
+  cardInfo.type = 'button'
+  cardInfo.tabIndex = -1 // pointer helper; the keyboard list has a Details button per project
+  cardInfo.setAttribute('aria-label', 'Details')
+  cardInfo.title = 'Details'
+  const cardActions = h('div', 'fig1__card-actions')
+  const cardOpen = h('a', 'fig1__card-open', 'Open ↗')
+  cardOpen.target = '_blank'
+  cardOpen.rel = 'noopener'
+  cardOpen.tabIndex = -1
+  const cardDetails = h('button', 'fig1__card-details', 'Details')
+  cardDetails.type = 'button'
+  cardDetails.tabIndex = -1
+  cardActions.append(cardOpen, cardDetails)
+  card.append(cardInfo, cardMeta, cardTitle, cardSummary, cardLaunch, cardActions)
 
   const status = h('p', 'fig1__sr')
   status.id = `${searchId}-status`
@@ -117,9 +140,20 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     const ul = h('ul', 'fig1__list-items')
     for (const [it, i] of members) {
       const li = h('li', '')
-      const b = h('button', 'fig1__list-button', `${it.title} (${it.kind})`)
+      const url = it.kind === 'project' ? projectUrl(it) : null
+      if (url) {
+        // Projects: the link opens it (Enter or click), Details opens the panel.
+        const a = h('a', 'fig1__list-link', `Open ${it.title} ↗`)
+        a.href = url
+        a.target = '_blank'
+        a.rel = 'noopener'
+        a.dataset.index = String(i)
+        li.append(a, ' ')
+      }
+      const b = h('button', 'fig1__list-button', url ? 'Details' : `${it.title} (${it.kind})`)
       b.type = 'button'
       b.setAttribute('aria-haspopup', 'dialog')
+      if (url) b.setAttribute('aria-label', `${it.title} details`)
       b.dataset.index = String(i)
       buttons[i] = b
       li.append(b)
@@ -238,6 +272,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     }
   }
 
+  const urlOf = (it: EmbeddedProject) => (it.kind === 'project' ? projectUrl(it) : null)
+
   function updateCard(): void {
     const it = hovered >= 0 ? items[hovered] : null
     if (!it || panel.isOpen) {
@@ -247,6 +283,13 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     cardMeta.textContent = meta(it)
     cardTitle.textContent = it.title
     cardSummary.textContent = it.summary
+    const url = urlOf(it)
+    const tap = hoverSource === 'tap'
+    card.classList.toggle('has-link', url !== null)
+    card.classList.toggle('is-tap', tap && url !== null)
+    cardLaunch.textContent = url ? `click → ${urlHost(url)} ↗` : ''
+    if (url) cardOpen.href = url
+    else cardOpen.removeAttribute('href')
     card.classList.add('is-shown')
   }
 
@@ -393,7 +436,15 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   // ---------- search ----------
   function runSearch(q: string): string[] {
-    search = searchState(q, items)
+    search = searchState(parseLaunch(q).query, items)
+    const launch = launchTarget(search, items)
+    const hintText = launchHint(launch)
+    if (hintText) {
+      const key = h('span', 'fig1__hint-key', '↵')
+      hint.replaceChildren(key, ` ${hintText}`)
+    } else {
+      hint.replaceChildren()
+    }
     if (!search.query) {
       status.textContent = ''
     } else if (search.ranked.length === 0) {
@@ -401,7 +452,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     } else {
       const best = items[indexOf(search.best!)]
       const k = search.ranked.length
-      status.textContent = `${k} ${k === 1 ? 'match' : 'matches'} for “${search.query}”. Best: ${best.title}. Press Enter to turn to it.`
+      const action = launch?.kind === 'open' ? `open ${urlHost(launch.url)} in a new tab` : 'turn to it'
+      status.textContent = `${k} ${k === 1 ? 'match' : 'matches'} for “${search.query}”. Best: ${best.title}. Press Enter to ${action}.`
     }
     root.classList.toggle('is-searching', search.matches !== null)
     applyState()
@@ -415,7 +467,13 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   function onSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Enter') {
       e.preventDefault()
-      if (search.best) frameTo(indexOf(search.best))
+      const launch = launchTarget(search, items)
+      if (launch?.kind === 'open') {
+        openUrl(launch.url)
+        status.textContent = `Opening ${urlHost(launch.url)} in a new tab.`
+      } else if (launch?.kind === 'focus') {
+        frameTo(indexOf(launch.id))
+      }
     } else if (e.key === 'Escape') {
       if (input.value || search.query) {
         e.preventDefault()
@@ -430,14 +488,25 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     }
   }
 
-  function onDocKey(e: KeyboardEvent): void {
-    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
-    if (visibleRatio < 0.25 || panel.isOpen || isEditable(document.activeElement)) return
-    e.preventDefault()
-    input.focus({ preventScroll: true })
+  // ---------- pointer ----------
+  let graceTimer = 0
+  /** Touch: the project dot tapped once (its card is showing); a second tap opens it. */
+  let armed = -1
+
+  function cancelGrace(): void {
+    window.clearTimeout(graceTimer)
+    graceTimer = 0
   }
 
-  // ---------- pointer ----------
+  /** Hide the pointer card after a short grace, so the pointer can reach the card's `i` button. */
+  function hidePointerCardSoon(): void {
+    if (graceTimer) return
+    graceTimer = window.setTimeout(() => {
+      graceTimer = 0
+      if (hoverSource === 'pointer' && hovered >= 0) setHover(-1, 'pointer')
+    }, CARD_GRACE_MS)
+  }
+
   let drag: { id: number; x: number; y: number; start: Rotation; moved: boolean } | null = null
 
   function localPoint(e: PointerEvent): { x: number; y: number } {
@@ -450,7 +519,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function onPointerDown(e: PointerEvent): void {
-    if (e.button !== 0 || searchRow.contains(e.target as Node)) return
+    if (e.button !== 0 || searchRow.contains(e.target as Node) || card.contains(e.target as Node)) return
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: { yaw: target.yaw, pitch: target.pitch }, moved: false }
     touch()
   }
@@ -473,13 +542,19 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       }
     }
     if (e.pointerType === 'touch' && !drag) return
+    if (card.contains(e.target as Node)) {
+      // Over the card: keep its hover alive so the `i` button can be pressed.
+      cancelGrace()
+      return
+    }
     const p = localPoint(e)
     const i = pickAt(p.x, p.y)
     if (i >= 0) {
+      cancelGrace()
       touch()
       setHover(i, 'pointer')
     } else if (hoverSource === 'pointer' && hovered >= 0) {
-      setHover(-1, 'pointer')
+      hidePointerCardSoon()
     }
   }
 
@@ -493,7 +568,24 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (wasDrag) return
     const p = localPoint(e)
     const i = pickAt(p.x, p.y, e.pointerType)
-    if (i >= 0) openPanel(i)
+    if (i < 0) {
+      if (armed >= 0 || hoverSource === 'tap') {
+        armed = -1
+        setHover(-1, 'pointer')
+      }
+      return
+    }
+    const url = urlOf(items[i])
+    if (!url) {
+      armed = -1
+      openPanel(i)
+    } else if (e.pointerType === 'touch' && armed !== i) {
+      armed = i
+      setHover(i, 'tap')
+    } else {
+      armed = -1
+      openUrl(url)
+    }
   }
 
   function onPointerCancel(): void {
@@ -502,7 +594,20 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function onPointerLeave(): void {
+    cancelGrace()
     if (!drag && hoverSource === 'pointer' && hovered >= 0) setHover(-1, 'pointer')
+  }
+
+  // ---------- card buttons ----------
+  function onCardClick(e: MouseEvent): void {
+    const t = e.target as Element
+    if (hovered < 0) return
+    if (t.closest('.fig1__card-info, .fig1__card-details')) {
+      armed = -1
+      openPanel(hovered)
+    } else if (t.closest('.fig1__card-open')) {
+      armed = -1 // the link opens the project itself
+    }
   }
 
   // ---------- keyboard list ----------
@@ -514,6 +619,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (hoverSource === 'focus') setHover(-1, 'focus')
   }
   function onListClick(e: MouseEvent): void {
+    // Project links open by themselves; only the buttons need handling.
     const b = (e.target as Element).closest<HTMLButtonElement>('.fig1__list-button')
     const i = Number(b?.dataset.index)
     if (b && Number.isInteger(i)) openPanel(i)
@@ -551,8 +657,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   input.addEventListener('input', onInput)
   input.addEventListener('keydown', onSearchKey)
-  document.addEventListener('keydown', onDocKey)
   document.addEventListener('visibilitychange', onVisibility)
+  card.addEventListener('click', onCardClick)
   plot.addEventListener('pointerdown', onPointerDown)
   plot.addEventListener('pointermove', onPointerMove)
   plot.addEventListener('pointerup', onPointerUp)
@@ -586,6 +692,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       return runSearch(q)
     },
     focusItem,
+    focusSearch(): void {
+      input.focus({ preventScroll: true })
+      input.select()
+    },
     dispose(): void {
       if (disposed) return
       disposed = true
@@ -596,8 +706,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       io?.disconnect()
       input.removeEventListener('input', onInput)
       input.removeEventListener('keydown', onSearchKey)
-      document.removeEventListener('keydown', onDocKey)
       document.removeEventListener('visibilitychange', onVisibility)
+      card.removeEventListener('click', onCardClick)
+      window.clearTimeout(graceTimer)
       plot.removeEventListener('pointerdown', onPointerDown)
       plot.removeEventListener('pointermove', onPointerMove)
       plot.removeEventListener('pointerup', onPointerUp)

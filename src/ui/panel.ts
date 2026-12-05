@@ -1,3 +1,4 @@
+import { linkKind, projectUrl } from '../data/links'
 import type { EmbeddedProject } from '../data/projects'
 import { linkNodes } from './projectList'
 
@@ -37,6 +38,11 @@ export function isOutsidePress(target: Node | null, panel: Node, opener: Node | 
   return true
 }
 
+/** Text of the panel's top link. */
+export function panelLaunchLabel(kind: 'live' | 'repo' | null): string {
+  return kind === 'live' ? 'Open live ↗' : kind === 'repo' ? 'View repo ↗' : ''
+}
+
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
@@ -60,6 +66,7 @@ export class EditorialPanel {
   private readonly meta: HTMLElement
   private readonly title: HTMLElement
   private readonly summary: HTMLElement
+  private readonly launch: HTMLAnchorElement
   private readonly desc: HTMLElement
   private readonly tags: HTMLElement
   private readonly links: HTMLElement
@@ -88,13 +95,16 @@ export class EditorialPanel {
     this.title = node('h2', 'fig-panel__title')
     this.title.id = `${id}-title`
     this.title.tabIndex = -1
+    this.launch = node('a', 'fig-panel__open')
+    this.launch.target = '_blank'
+    this.launch.rel = 'noopener'
     this.summary = node('p', 'fig-panel__summary')
     this.desc = node('p', 'fig-panel__desc')
     this.tags = node('p', 'fig-panel__tags')
     this.links = node('p', 'fig-panel__links')
     const nnHead = node('h3', 'fig-panel__label', 'Nearest neighbours')
     this.nn = node('ul', 'fig-panel__nn')
-    root.append(this.closeButton, this.meta, this.title, this.summary, this.desc, this.tags, this.links, nnHead, this.nn)
+    root.append(this.closeButton, this.meta, this.title, this.launch, this.summary, this.desc, this.tags, this.links, nnHead, this.nn)
     ;(opts.host ?? document.body).append(root)
     this.root = root
 
@@ -122,6 +132,15 @@ export class EditorialPanel {
     this.meta.textContent = content.meta
     this.title.textContent = item.title
     this.summary.textContent = item.summary
+    // The prominent way out: "Open live ↗" or "View repo ↗" (projects with a link only).
+    const url = item.kind === 'project' ? projectUrl(item) : null
+    this.launch.hidden = url === null
+    if (url) {
+      this.launch.href = url
+      this.launch.textContent = panelLaunchLabel(linkKind(item))
+    } else {
+      this.launch.removeAttribute('href')
+    }
     this.desc.textContent = item.description
     this.tags.textContent = item.tags.join(' / ')
     const links = linkNodes(item)

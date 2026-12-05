@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import rawText from '../public/data/projects.embedded.json?raw'
 import { validateEmbeddedData, type EmbeddedData, type EmbeddedProject } from '../src/data/projects'
 import { cosine } from '../src/data/vectors'
-import { buildWorkRows, isPlainClick, latentCaption, nearestNeighbour, rowProjectId } from '../src/ui/work'
+import { projectUrl } from '../src/data/links'
+import { buildWorkRows, latentCaption, nearestNeighbour, rowTag } from '../src/ui/work'
 
 describe('cosine', () => {
   it('is 1 for parallel, 0 for orthogonal, -1 for opposite vectors', () => {
@@ -110,23 +111,25 @@ describe('work rows from the shipped data', () => {
   })
 })
 
-describe('isPlainClick / rowProjectId', () => {
-  const base = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }
+describe('work rows link out', () => {
+  const data = validateEmbeddedData(JSON.parse(rawText))
+  const rows = buildWorkRows(data)
+  const byId = new Map(data.items.map((it) => [it.id, it]))
 
-  it('accepts a plain left click only', () => {
-    expect(isPlainClick(base)).toBe(true)
-    expect(isPlainClick({ ...base, ctrlKey: true })).toBe(false)
-    expect(isPlainClick({ ...base, metaKey: true })).toBe(false)
-    expect(isPlainClick({ ...base, shiftKey: true })).toBe(false)
-    expect(isPlainClick({ ...base, altKey: true })).toBe(false)
-    expect(isPlainClick({ ...base, button: 1 })).toBe(false)
+  it('gives every row its projectUrl, kind and host', () => {
+    for (const r of rows) {
+      const it = byId.get(r.id)!
+      expect(r.url).toBe(projectUrl(it))
+      expect(r.url).toMatch(/^https:\/\//)
+      expect(r.kind).toBe(it.links.demo ? 'live' : 'repo')
+      expect(r.host).toBe(new URL(r.url!).host.replace(/^www\./, ''))
+    }
+    expect(rows.find((r) => r.id === 'argoes')?.host).toBe('argoes.app')
   })
 
-  it('reads the project id from the nearest row', () => {
-    const row = { dataset: { projectId: 'rag-bot' } }
-    expect(rowProjectId({ closest: () => row } as unknown as EventTarget)).toBe('rag-bot')
-    expect(rowProjectId({ closest: () => null } as unknown as EventTarget)).toBeNull()
-    expect(rowProjectId(null)).toBeNull()
-    expect(rowProjectId({} as EventTarget)).toBeNull()
+  it('tags rows LIVE or REPO', () => {
+    expect(rowTag('live')).toBe('LIVE ↗')
+    expect(rowTag('repo')).toBe('REPO ↗')
+    expect(rowTag(null)).toBe('')
   })
 })
