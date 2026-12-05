@@ -374,8 +374,11 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
     if (hint!.textContent !== v.hint) hint!.textContent = v.hint
   }
 
-  const toLocal = (e: MouseEvent) =>
-    localPoint(e.clientX, e.clientY, button.getBoundingClientRect(), button.offsetWidth)
+  const toLocal = (e: MouseEvent) => {
+    // Layers are positioned inside the border, so measure from the padding box.
+    const p = localPoint(e.clientX, e.clientY, button.getBoundingClientRect(), button.offsetWidth)
+    return { x: p.x - button.clientLeft, y: p.y - button.clientTop }
+  }
 
   on<PointerEvent>(button, 'pointermove', (e) => {
     if (e.pointerType === 'touch') return // no hover on touch: a tap pins instead
