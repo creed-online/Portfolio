@@ -39,3 +39,12 @@ export function easeOutCubic(t: number): number {
   const x = clamp(t)
   return 1 - Math.pow(1 - x, 3)
 }
+
+/**
+ * Frame-rate independent exponential smoothing toward `target`.
+ * `lambda` is the decay rate per second (higher = snappier).
+ */
+export function damp(current: number, target: number, lambda: number, delta: number): number {
+  if (lambda <= 0 || delta <= 0) return current
+  return target + (current - target) * Math.exp(-lambda * delta)
+}

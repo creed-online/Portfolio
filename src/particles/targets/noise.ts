@@ -22,3 +22,19 @@ export function createNoiseTargets(
   }
   return out
 }
+
+/**
+ * Noise half extents scaled to the visible view at z = 0, so portrait phones get a
+ * tall, narrow volume instead of one that is mostly off-screen.
+ */
+export function noiseExtents(
+  viewWidth: number,
+  viewHeight: number,
+  fill: { x: number; y: number; depth: number } = { x: 0.55, y: 0.6, depth: 5 },
+): Extents {
+  return {
+    x: Math.max(0, viewWidth) * fill.x,
+    y: Math.max(0, viewHeight) * fill.y,
+    z: fill.depth,
+  }
+}
