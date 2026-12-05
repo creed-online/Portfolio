@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONTACT } from '../src/config'
 import { buildInfotree, INFOTREE, isExternal, leafArrow } from '../src/infotree/data'
-import { COMPACT, elbow, highlightPaths, layoutTree, WIDE } from '../src/infotree/layout'
+import { COMPACT, elbow, highlightPaths, layoutTree, rootLabelY, WIDE } from '../src/infotree/layout'
 import { captionText, highlightTokens, leafKey, parseLeafKey } from '../src/infotree/render'
 
 describe('layoutTree', () => {
@@ -23,6 +23,16 @@ describe('layoutTree', () => {
     expect(t.rootY).toBe((56 + 532) / 2)
   })
 
+  it('keeps the root label clear of the root → cluster lines', () => {
+    // Mockup tree: nothing near the root, so the label sits 16px above it.
+    expect(t.rootLabelY).toBe(294 - 16)
+    // 2, 4, 3 leaves: cluster B (y 252) runs right where the label would be, so it goes below.
+    const n = layoutTree([2, 4, 3])
+    expect(n.rootY).toBe(266)
+    expect(n.rootLabelY).toBe(266 + 26)
+    expect(rootLabelY(100, [84, 126])).toBe(84)
+  })
+
   it('sums rows and gaps for the height', () => {
     expect(t.height).toBe(11 * 56 + 2 * 28)
     expect(layoutTree([1]).height).toBe(56)
@@ -30,6 +40,8 @@ describe('layoutTree', () => {
 
   it('draws elbows root → cluster and cluster → leaf at the mockup x positions', () => {
     expect(elbow(1, 2, 3, 4)).toBe('M1 2 V3 H4')
+    expect(elbow(1, 2, 2, 4)).toBe('M1 2 H4')
+    expect(layoutTree([3]).clusters[0].leaves[1].path).toBe('M250 84 H470')
     expect(t.clusters[0].path).toBe('M8 294 V56 H250')
     expect(t.clusters[2].leaves[4].path).toBe('M250 532 V644 H470')
   })

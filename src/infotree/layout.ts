@@ -51,14 +51,16 @@ export interface ClusterLayout {
 export interface TreeLayout {
   metrics: TreeMetrics
   rootY: number
+  /** Baseline of the "ROOT · V.K.S." label: above the root node, or below it if a cluster line runs there. */
+  rootLabelY: number
   height: number
   clusters: ClusterLayout[]
   leafCount: number
 }
 
-/** Elbow path: down (or up) from (x1, y1) to y2, then across to x2. */
+/** Elbow path: down (or up) from (x1, y1) to y2, then across to x2. A level elbow is a plain line. */
 export function elbow(x1: number, y1: number, y2: number, x2: number): string {
-  return `M${x1} ${y1} V${y2} H${x2}`
+  return y1 === y2 ? `M${x1} ${y1} H${x2}` : `M${x1} ${y1} V${y2} H${x2}`
 }
 
 /** Lays out clusters with the given leaf counts. Every count must be at least 1. */
@@ -83,7 +85,19 @@ export function layoutTree(sizes: readonly number[], m: TreeMetrics = WIDE): Tre
   })
   const rootY = (partial[0].y + partial[partial.length - 1].y) / 2
   const clusters = partial.map((c) => ({ ...c, path: elbow(m.rootX, rootY, c.y, m.clusterX) }))
-  return { metrics: m, rootY, height: y, clusters, leafCount }
+  return { metrics: m, rootY, rootLabelY: rootLabelY(rootY, clusters.map((c) => c.y)), height: y, clusters, leafCount }
+}
+
+/**
+ * The 11px root label sits 16px above the root node, as in the mockup. If a root → cluster
+ * line would run through it, it moves 26px below the node instead.
+ */
+export function rootLabelY(rootY: number, clusterYs: readonly number[]): number {
+  const clear = (top: number, bottom: number) => !clusterYs.some((y) => y >= top && y <= bottom)
+  const above = rootY - 16
+  const below = rootY + 26
+  if (clear(above - 16, above + 8)) return above
+  return clear(below - 16, below + 8) ? below : above
 }
 
 /** The two paths drawn in infrared when a leaf is hovered: root → cluster, then cluster → leaf. */

@@ -188,6 +188,32 @@
   color: var(--ink);
 }
 
+/* Compact dendrogram (768–1199px): the meta goes under the title so titles keep their width. */
+@media (max-width: 1199px) {
+  .it-row {
+    grid-template-columns: 44px minmax(0, 1fr) 40px;
+    grid-template-areas:
+      'idx title arrow'
+      'idx meta arrow';
+    row-gap: 2px;
+    align-content: center;
+  }
+  .it-row__idx {
+    grid-area: idx;
+  }
+  .it-row__title {
+    grid-area: title;
+    font-size: 22px;
+  }
+  .it-row__meta {
+    grid-area: meta;
+    font-size: 11px;
+  }
+  .it-row__arrow {
+    grid-area: arrow;
+  }
+}
+
 /* ---------- Caption ---------- */
 .it-caption {
   display: flex;

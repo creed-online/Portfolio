@@ -99,7 +99,8 @@ export function renderDendrogram(host: HTMLElement, clusters: readonly InfoClust
   tree.append(edges, hot)
   tree.append(
     svg('rect', { class: 'it-root', 'data-hl': 'root', x: m.rootX - 7, y: layout.rootY - 7, width: 14, height: 14 }),
-    svg('text', { class: 'it-svg__label', x: m.rootX, y: layout.rootY - 16 }, ROOT_LABEL),
+    // Starts right of the trunk so the vertical line doesn't cross the text.
+    svg('text', { class: 'it-svg__label', x: m.rootX + 12, y: layout.rootLabelY }, ROOT_LABEL),
   )
   layout.clusters.forEach((c, ci) => {
     tree.append(
