@@ -6,8 +6,14 @@
  * worked is tried first, so labels don't flicker while the figure rotates). Cluster labels
  * (mode 1) sit centred above their anchor, else below. A label is hidden when every
  * candidate leaves the bounds or hits an already placed label, a dot, or the reserved
- * rect (the search row). Forced labels (the hot match, the hovered item) always show.
+ * rect (the search row). Forced labels (the hot match, the hovered item) always show:
+ * when neither side fits they also try above and below the dot, then the first of those
+ * that only clears the reserved rects and the labels placed before them.
+ *
+ * An optional `avoid` segment (the game's pick → neighbour line) counts as an obstacle,
+ * so labels never sit on top of it.
  */
+import { segmentHitsRect, type Segment } from './connector'
 
 export const LABEL_GAP_PX = 8
 export const LABEL_PAD_PX = 2
@@ -27,7 +33,10 @@ export interface LabelLayout {
   h: Float32Array
   mode: Uint8Array
   forced: Uint8Array
-  /** Outputs: top-left of the label box, visibility and the side used (1 right/above, -1 left/below). */
+  /**
+   * Outputs: top-left of the label box, visibility and the side used (1 right/above,
+   * -1 left/below; forced point labels may also use 2 above and -2 below the dot).
+   */
   left: Float32Array
   top: Float32Array
   visible: Uint8Array
@@ -69,40 +78,90 @@ function candidate(L: LabelLayout, i: number, side: number): void {
   if (L.mode[i] === MODE_CLUSTER) {
     L.left[i] = L.x[i] - w / 2
     L.top[i] = side > 0 ? L.y[i] - h - LABEL_GAP_PX : L.y[i] + LABEL_GAP_PX
+  } else if (side === 2 || side === -2) {
+    L.left[i] = L.x[i] - w / 2
+    L.top[i] = side > 0 ? L.y[i] - L.r[i] - LABEL_GAP_PX / 2 - h : L.y[i] + L.r[i] + LABEL_GAP_PX / 2
   } else {
     L.left[i] = side > 0 ? L.x[i] + L.r[i] + LABEL_GAP_PX : L.x[i] - L.r[i] - LABEL_GAP_PX - w
     L.top[i] = L.y[i] - h / 2
   }
 }
 
-function fits(L: LabelLayout, i: number, width: number, height: number, reserved: Rect | null): boolean {
+function hitsReserved(x: number, y: number, w: number, h: number, reserved: Rect | readonly Rect[] | null): boolean {
+  if (!reserved) return false
+  if (!Array.isArray(reserved)) {
+    const r = reserved as Rect
+    return overlaps(x, y, w, h, r.x, r.y, r.w, r.h)
+  }
+  for (let k = 0; k < reserved.length; k++) {
+    const r = reserved[k] as Rect
+    if (overlaps(x, y, w, h, r.x, r.y, r.w, r.h)) return true
+  }
+  return false
+}
+
+/** `strict` also checks the other dots and the avoid segment; relaxed only bounds, reserved rects and placed labels. */
+function fits(
+  L: LabelLayout,
+  i: number,
+  width: number,
+  height: number,
+  reserved: Rect | readonly Rect[] | null,
+  avoid: Segment | null,
+  strict: boolean,
+): boolean {
   const x = L.left[i]
   const y = L.top[i]
   const w = L.w[i]
   const h = L.h[i]
   if (x < 0 || y < 0 || x + w > width || y + h > height) return false
-  if (reserved && overlaps(x, y, w, h, reserved.x, reserved.y, reserved.w, reserved.h)) return false
+  if (hitsReserved(x, y, w, h, reserved)) return false
+  if (strict && avoid && segmentHitsRect(avoid, x, y, w, h, LABEL_PAD_PX)) return false
   for (let j = 0; j < L.n; j++) {
     if (j === i) continue
     // Dots of other points.
     const rj = L.r[j]
-    if (rj > 0 && L.x[j] === L.x[j] && overlaps(x, y, w, h, L.x[j] - rj, L.y[j] - rj, rj * 2, rj * 2)) return false
+    if (strict && rj > 0 && L.x[j] === L.x[j] && overlaps(x, y, w, h, L.x[j] - rj, L.y[j] - rj, rj * 2, rj * 2)) return false
     // Labels placed so far.
     if (L.visible[j] && overlaps(x, y, w, h, L.left[j], L.top[j], L.w[j], L.h[j])) return false
   }
   return true
 }
 
+function tryPlace(
+  L: LabelLayout,
+  i: number,
+  first: number,
+  tries: number,
+  width: number,
+  height: number,
+  reserved: Rect | readonly Rect[] | null,
+  avoid: Segment | null,
+  strict: boolean,
+): boolean {
+  for (let t = 0; t < tries; t++) {
+    const side = t === 0 ? first : t === 1 ? -first : t === 2 ? 2 : -2
+    candidate(L, i, side)
+    if (fits(L, i, width, height, reserved, avoid, strict)) {
+      L.side[i] = side
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * Place labels in `order` (most important first) inside a width x height box.
- * Writes left/top/visible/side for every label.
+ * Writes left/top/visible/side for every label. `reserved` is one rect or a list (the
+ * search row, or the game's round card and reveal block); `avoid` is a segment to keep clear.
  */
 export function layoutLabels(
   L: LabelLayout,
   order: ArrayLike<number>,
   width: number,
   height: number,
-  reserved: Rect | null = null,
+  reserved: Rect | readonly Rect[] | null = null,
+  avoid: Segment | null = null,
 ): void {
   L.visible.fill(0)
   for (let k = 0; k < order.length; k++) {
@@ -111,15 +170,11 @@ export function layoutLabels(
     // NaN check without allocation: off-screen anchors never show.
     if (L.x[i] !== L.x[i] || L.y[i] !== L.y[i]) continue
     const first = L.side[i] === -1 ? -1 : 1
-    let placed = false
-    for (let t = 0; t < 2 && !placed; t++) {
-      const side = t === 0 ? first : -first
-      candidate(L, i, side)
-      if (fits(L, i, width, height, reserved)) {
-        L.side[i] = side
-        placed = true
-      }
-    }
+    // Forced point labels may also go above (2) or below (-2) their dot.
+    const tries = L.forced[i] && L.mode[i] !== MODE_CLUSTER ? 4 : 2
+    // Strict first (everything clear); forced labels then retry relaxed (bounds, reserved, earlier labels).
+    let placed = tryPlace(L, i, first, tries, width, height, reserved, avoid, true)
+    if (!placed && L.forced[i]) placed = tryPlace(L, i, first, tries, width, height, reserved, avoid, false)
     if (!placed && L.forced[i]) {
       // Keep forced labels inside the box on whichever side has more room.
       const side = L.mode[i] === MODE_CLUSTER ? 1 : L.x[i] + L.r[i] + LABEL_GAP_PX + L.w[i] <= width ? 1 : -1

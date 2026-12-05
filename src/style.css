@@ -426,6 +426,35 @@ a:hover {
   gap: 16px;
   margin-bottom: 28px;
 }
+/* Fig. 1's header: the label and the Nearest Neighbour start button. */
+.section-head__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.play-nn {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 11px/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.play-nn:hover,
+.play-nn:focus-visible {
+  background: var(--infrared);
+  color: var(--ink);
+}
+.play-nn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
 .display-2 {
   margin: 0;
   font-family: var(--font-display);
@@ -740,6 +769,19 @@ a:hover {
   }
   .figure-mount {
     height: 420px;
+  }
+  /* The start button wraps under the label and stays a 44px tap target. */
+  .section-head__meta {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .play-nn {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+  /* Room for the nudge chip under the axis label. */
+  .latent__figure:has(.fig1__nudge:not([hidden])) .latent__caption {
+    margin-top: 96px;
   }
   .latent__inner {
     padding-left: calc(var(--gutter) + 14px);

@@ -12,6 +12,7 @@ import type { FigureHandle } from './figure'
 import { figLetter, mountWorkPreview, type PreviewEntry } from './ui/preview'
 import { buildWorkRows, latentCaption, renderLatentIndex, renderWorkRows } from './ui/work'
 import { isSearchShortcut } from './ui/shortcut'
+import { mostlyInView } from './latent/launch'
 
 const base = import.meta.env.BASE_URL
 
@@ -135,9 +136,26 @@ function wireSearchShortcut(): void {
   })
 }
 
+/** Fig. 1's header button: bring the figure into view if needed, then start Nearest Neighbour. */
+function wirePlayButton(): void {
+  const button = document.querySelector<HTMLButtonElement>('[data-play-nn]')
+  if (!button) return
+  button.addEventListener('click', () => {
+    const host = document.querySelector<HTMLElement>('#figure-1')
+    if (!host) return
+    const r = host.getBoundingClientRect()
+    if (!mostlyInView(r.top, r.bottom, window.innerHeight)) {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+      host.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+    }
+    void ensureFigure().then((fig) => fig?.startGame())
+  })
+}
+
 function boot(): void {
   initPortraitFallback()
   wireSearchShortcut()
+  wirePlayButton()
   initDenoiseHook() // "Denoise me": click the hero name (the game itself loads on demand)
   watchLatent()
   mountPortraitLazy().catch((err: unknown) => console.error(err))

@@ -44,3 +44,15 @@ export function launchHint(target: LaunchTarget): string {
   if (target.kind === 'play') return 'play nearest neighbour'
   return target.kind === 'open' ? `open ${urlHost(target.url)}` : 'show in figure'
 }
+
+/**
+ * True when a box (viewport top/bottom in px) is shown well enough to play in: at least 90%
+ * of it, or of the viewport when it is taller than that. The header Play button scrolls
+ * Fig. 1 into view only when this is false.
+ */
+export function mostlyInView(top: number, bottom: number, viewportHeight: number): boolean {
+  const h = bottom - top
+  if (!(h > 0) || !(viewportHeight > 0)) return false
+  const shown = Math.min(bottom, viewportHeight) - Math.max(top, 0)
+  return shown >= 0.9 * Math.min(h, viewportHeight)
+}

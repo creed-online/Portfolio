@@ -10,6 +10,8 @@ import { paperHref } from '../ui/work'
 import { prefersReducedMotion } from '../utils/motion'
 import { GLView, webgl2 } from './gl'
 import { showingText } from './announce'
+import { allocSegment, connector, nearestCorner, type Segment } from './connector'
+import { markNudgeSeen, nudgeSeen, shouldNudge, type NudgeEvent } from './nudge'
 import { allocLabels, layoutLabels, MODE_CLUSTER, type Rect } from './labels'
 import { nearestNeighbours } from './neighbours'
 import { damp, dragRotation, rotationToward, swayYaw, type Rotation } from './rotation'
@@ -42,6 +44,8 @@ export interface FigureHandle {
   focusItem(id: string): void
   /** Focus the search input (the page-wide `/` and Ctrl/Cmd+K shortcut lives in main.ts). */
   focusSearch(): void
+  /** Start Nearest Neighbour (loads it on demand); no-op while a game is running. */
+  startGame(): Promise<void>
 }
 
 const PICK_RADIUS_PX = 14
@@ -52,6 +56,9 @@ const SWAY_LAMBDA = 1.5
 const IDLE_AFTER_MS = 1800
 /** Grace period for the pointer to travel from a dot to its card before the card hides. */
 const CARD_GRACE_MS = 220
+/** Extra room between the "your pick" label and its ring. */
+const PICK_LABEL_EXTRA_PX = 4
+const NUDGE_TICK_MS = 1000
 
 /** 'tap': a first touch on a project dot; the card shows Open / Details, a second tap opens. */
 type HoverSource = 'pointer' | 'focus' | 'api' | 'tap'
@@ -107,7 +114,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   input.type = 'search'
   input.autocomplete = 'off'
   input.spellcheck = false
-  input.placeholder = `search ${n} vectors…`
+  input.placeholder = `search ${n} vectors · or type play`
   input.setAttribute('aria-describedby', `${searchId}-status`)
   input.setAttribute('aria-keyshortcuts', '/ Control+K Meta+K')
   const hint = h('p', 'fig1__hint')
@@ -194,7 +201,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     return s
   })
 
-  // Nearest Neighbour: the dashed pick → neighbour line (under the labels) and the game's own layer.
+  // Nearest Neighbour: the dashed pick → neighbour line and the game's own layer. The line
+  // sits above the dots and the labels (the layout keeps labels off it) and under the cards.
   const SVG_NS = 'http://www.w3.org/2000/svg'
   const gameLine = document.createElementNS(SVG_NS, 'svg')
   gameLine.setAttribute('class', 'fig1__game-line')
@@ -204,8 +212,16 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const gameLayer = h('div', 'nn-layer')
   gameLayer.hidden = true
 
-  plot.append(canvasLayer, gameLine, labelLayer, card, searchRow, axisX, axisY, gameLayer)
-  root.append(plot, status, list)
+  // The one-time nudge under the plot: "think you can read embeddings? ▶ play".
+  const nudge = h('p', 'fig1__nudge')
+  nudge.hidden = true
+  const nudgePlay = h('button', 'fig1__nudge-play', '▶︎ play')
+  nudgePlay.type = 'button'
+  nudgePlay.setAttribute('aria-label', 'Play Nearest Neighbour')
+  nudge.append(h('span', 'fig1__nudge-text', 'think you can read embeddings?'), nudgePlay)
+
+  plot.append(canvasLayer, labelLayer, gameLine, card, searchRow, axisX, axisY, gameLayer)
+  root.append(plot, nudge, status, list)
   el.replaceChildren(root)
 
   // ---------- state ----------
@@ -228,7 +244,13 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   let lastNow = 0
   let dirty = true
   let disposed = false
-  let reserved: Rect | null = null
+  let reserved: Rect[] = []
+  /** The round card, in plot px (the hover preview line runs to its nearest corner). */
+  let gameCard: Rect | null = null
+  const lineSeg = allocSegment()
+  const corner = { x: 0, y: 0 }
+  /** The pick → neighbour segment the label layout avoids, or null. */
+  let avoidSeg: Segment | null = null
   let game: NNController | null = null
   let look: GameLook | null = null
   let gameLoading = false
@@ -301,7 +323,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       lab.classList.toggle('is-hover', i === hovered && !revealing)
       lab.classList.toggle('is-dim', styles.alpha[i] < 1 && !pick)
       L.forced[i] = hot || pick || i === hovered ? 1 : 0
-      L.r[i] = styles.size[i] / 2
+      // The pick's label keeps clear of its ring (and the italic overhang).
+      L.r[i] = styles.size[i] / 2 + (pick ? PICK_LABEL_EXTRA_PX : 0)
     })
     measureLabels()
     updateCard()
@@ -354,7 +377,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       L.x[n + k] = ok ? p.x : NaN
       L.y[n + k] = ok ? p.y : NaN
     }
-    layoutLabels(L, order, width, height, reserved)
+    layoutLabels(L, order, width, height, reserved, avoidSeg)
     for (let i = 0; i < L.n; i++) {
       const vis = L.visible[i]
       const elx = labelEls[i]
@@ -384,16 +407,29 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     }
   }
 
+  /**
+   * Every frame, from the freshly projected dots: the reveal's pick → neighbour line, or
+   * during a round the faint preview from the hovered dot to the round card.
+   */
   function placeGameLine(): void {
-    const show = look !== null && look.phase !== 'prompt' && lookPick >= 0 && lookBest >= 0 && lookPick !== lookBest
-    gameLine.classList.toggle('is-shown', show)
-    if (!show) return
-    const a = screen[lookPick]
-    const b = screen[lookBest]
-    gameLineEl.setAttribute('x1', a.x.toFixed(1))
-    gameLineEl.setAttribute('y1', a.y.toFixed(1))
-    gameLineEl.setAttribute('x2', b.x.toFixed(1))
-    gameLineEl.setAttribute('y2', b.y.toFixed(1))
+    avoidSeg = null
+    let seg: Segment | null = null
+    let ghost = false
+    if (look && look.phase !== 'prompt' && lookPick >= 0 && lookBest >= 0 && lookPick !== lookBest) {
+      seg = connector(screen[lookPick], screen[lookBest], styles.size[lookPick] / 2, styles.size[lookBest] / 2, 1, lineSeg)
+      avoidSeg = seg
+    } else if (look && look.phase === 'prompt' && gameCard && hovered >= 0 && hovered !== lookHidden && hoverSource === 'pointer') {
+      const c = nearestCorner(gameCard, screen[hovered], corner)
+      seg = connector(screen[hovered], c, styles.size[hovered] / 2, 0, 1, lineSeg)
+      ghost = seg !== null
+    }
+    gameLine.classList.toggle('is-shown', seg !== null)
+    gameLine.classList.toggle('is-ghost', ghost)
+    if (!seg) return
+    gameLineEl.setAttribute('x1', seg.x1.toFixed(1))
+    gameLineEl.setAttribute('y1', seg.y1.toFixed(1))
+    gameLineEl.setAttribute('x2', seg.x2.toFixed(1))
+    gameLineEl.setAttribute('y2', seg.y2.toFixed(1))
   }
 
   // ---------- loop ----------
@@ -450,6 +486,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   // ---------- hover / select ----------
   function setHover(i: number, source: HoverSource): void {
     if (i === hovered && source === hoverSource) return
+    if (i >= 0 && source === 'pointer') nudgeHovered = true
     hovered = i
     hoverSource = source
     root.classList.toggle('is-pointing', i >= 0 && source === 'pointer')
@@ -668,6 +705,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function onPointerLeave(): void {
+    maybeNudge('leave')
     cancelGrace()
     if (!drag && hoverSource === 'pointer' && hovered >= 0) setHover(-1, 'pointer')
   }
@@ -714,15 +752,50 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (b && Number.isInteger(i)) openPanel(i)
   }
 
+  // ---------- the one-time nudge ----------
+  let nudgeHovered = false
+  let nudgeVisibleMs = 0
+  let nudgeDone = nudgeSeen()
+  const nudgeTimer = nudgeDone ? 0 : window.setInterval(() => maybeNudge('tick'), NUDGE_TICK_MS)
+
+  function maybeNudge(event: NudgeEvent): void {
+    if (event === 'tick' && running()) nudgeVisibleMs += NUDGE_TICK_MS
+    const state = { seen: nudgeDone, playing: game !== null || gameLoading, hovered: nudgeHovered, visibleMs: nudgeVisibleMs }
+    if (!shouldNudge(state, event)) return
+    nudgeDone = true
+    window.clearInterval(nudgeTimer)
+    markNudgeSeen()
+    nudge.hidden = false
+  }
+
+  function endNudge(): void {
+    nudgeDone = true
+    window.clearInterval(nudgeTimer)
+    nudge.hidden = true
+  }
+
+  function onNudgeClick(): void {
+    void startGame()
+  }
+
   // ---------- observers ----------
   function measure(): void {
     width = plot.clientWidth || 1
     height = plot.clientHeight || 1
     view.resize(width, height)
-    const box = look ? gameLayer.querySelector('.nn-card:not([hidden])') : searchRow
-    const r = box ? box.getBoundingClientRect() : new DOMRect()
+    // Labels keep clear of the search row, or in the game of the round card and the reveal
+    // block (its score and button; the whole end card).
     const pr = plot.getBoundingClientRect()
-    reserved = { x: r.left - pr.left, y: r.top - pr.top, w: r.width, h: r.height }
+    const rel = (e: Element): Rect => {
+      const r = e.getBoundingClientRect()
+      return { x: r.left - pr.left - plot.clientLeft, y: r.top - pr.top - plot.clientTop, w: r.width, h: r.height }
+    }
+    const cardEl = look ? gameLayer.querySelector('.nn-card:not([hidden])') : null
+    gameCard = cardEl ? rel(cardEl) : null
+    const boxes: Element[] = look ? (cardEl ? [cardEl] : []) : [searchRow]
+    const result = look ? gameLayer.querySelector('.nn-result:not([hidden])') : null
+    if (result) boxes.push(...(result.classList.contains('nn-result--end') ? [result] : Array.from(result.children)))
+    reserved = boxes.map(rel)
     markDirty()
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
@@ -757,6 +830,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   list.addEventListener('focusin', onListFocus)
   list.addEventListener('focusout', onListBlur)
   list.addEventListener('click', onListClick)
+  nudgePlay.addEventListener('click', onNudgeClick)
   const fontsReady = document.fonts?.ready
   fontsReady?.then(() => {
     if (!disposed) {
@@ -810,6 +884,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   async function startGame(): Promise<void> {
     if (game || gameLoading || disposed) return
     gameLoading = true
+    // Playing once is the point of the nudge; it never shows (again) after that.
+    markNudgeSeen()
+    endNudge()
     status.textContent = 'Loading Nearest Neighbour…'
     let mod: typeof import('../games/nn/game')
     try {
@@ -885,6 +962,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       input.focus({ preventScroll: true })
       input.select()
     },
+    startGame,
     dispose(): void {
       if (disposed) return
       disposed = true
@@ -894,6 +972,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       cancelAnimationFrame(raf)
       raf = 0
       window.clearTimeout(idleTimer)
+      window.clearInterval(nudgeTimer)
+      nudgePlay.removeEventListener('click', onNudgeClick)
       ro?.disconnect()
       io?.disconnect()
       input.removeEventListener('input', onInput)

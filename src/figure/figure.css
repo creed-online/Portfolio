@@ -768,7 +768,13 @@
   stroke-dasharray: 4 4;
 }
 
-.fig1__game-line.is-animated.is-shown line {
+/* Round prompt: a faint preview from the hovered dot to the round card. */
+.fig1__game-line.is-ghost line {
+  opacity: 0.35;
+  stroke-width: 1;
+}
+
+.fig1__game-line.is-animated.is-shown:not(.is-ghost) line {
   animation: fig1-line-in 0.45s ease-out both;
 }
 
@@ -791,4 +797,82 @@
 
 .fig1__list-play[hidden] {
   display: none !important;
+}
+
+/* The one-time nudge under the plot: mono chip, ink text, the play part on infrared. */
+.fig1__nudge {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 14px);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 4px 4px 10px;
+  border: 1.5px solid var(--fig-ink);
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.fig1__nudge[hidden] {
+  display: none;
+}
+
+.fig1__nudge-play {
+  padding: 4px 8px;
+  border: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  background: var(--fig-hot);
+  color: var(--fig-ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.fig1__nudge-play:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.fig1__nudge-play:focus-visible {
+  outline: 2px solid var(--fig-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fig1__nudge {
+    animation: fig1-nudge-in 0.35s ease-out both;
+  }
+}
+
+@keyframes fig1-nudge-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Below the UMAP-1 axis label, full width so it never collides with it. */
+  .fig1__nudge {
+    left: 0;
+    right: auto;
+    top: calc(100% + 40px);
+    white-space: normal;
+  }
+  .fig1__nudge-play {
+    min-height: 44px;
+    flex: none;
+  }
 }
