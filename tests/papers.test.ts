@@ -13,9 +13,12 @@ import {
   secondaryLink,
   wordCount,
 } from '../src/papers/logic'
+import { esc, readingText, renderPaperPage } from '../src/papers/render'
 import { buildWorkRows } from '../src/ui/work'
 import type { EmbeddedData } from '../src/data/projects'
 
+// The committed pages, as text (Vite glob import; the test env has no Node typings).
+const pages = import.meta.glob<string>('../work/*/index.html', { query: '?raw', import: 'default', eager: true })
 const IDS = ['spok1', 'argoes', 'hireturant', 'corp-project-manager', 'raksh-india-portal']
 
 describe('paper content', () => {
@@ -144,5 +147,37 @@ describe('links', () => {
     expect(primaryLink({ demo: '', github: 'https://github.com/x/y' })?.label).toBe('Read the code · GitHub')
     expect(primaryLink({ demo: '', github: '' })).toBeNull()
     expect(hostOf('not a url')).toBe('not a url')
+  })
+})
+
+describe('generated pages', () => {
+  it('escapes HTML', () => {
+    expect(esc(`<a href="x">&'`)).toBe('&lt;a href=&quot;x&quot;&gt;&amp;&#39;')
+  })
+
+  it('pre-render title, abstract, every section and the right links', () => {
+    for (const p of PAPERS) {
+      const html = renderPaperPage(p, PAPERS)
+      expect(html).toContain(`<title>${esc(p.title)} — Paper No. ${p.no} · Varun Kumar Saxena</title>`)
+      expect(html).toContain(esc(p.abstract))
+      expect(html).toContain(esc(p.problem))
+      expect(html).toContain(esc(p.guardrails.body))
+      for (const r of p.results) expect(html).toContain(esc(r.value))
+      expect(html).toContain(`<link rel="canonical" href="https://creed-online.github.io/Portfolio/work/${p.id}/" />`)
+      expect(html).toContain('<meta property="og:image" content="https://creed-online.github.io/Portfolio/og-image.png" />')
+      expect(html).toContain(`Paper No. ${p.no} of 05`)
+      expect(html).toContain(`href="${esc(primaryLink(p.links)?.href ?? '')}"`)
+      expect(html).toContain(`href="../${nextPaper(PAPERS, p.id).id}/"`)
+      expect(html).toContain(`Reading time ${readingMinutes(readingText(p))} min`)
+      expect(html).toContain('href="../../"')
+      expect(html).not.toMatch(/undefined|\[object Object\]/)
+    }
+  })
+
+  it('are committed and up to date (run pnpm gen:papers after editing content)', () => {
+    expect(Object.keys(pages).sort()).toEqual(IDS.map((id) => `../work/${id}/index.html`).sort())
+    for (const p of PAPERS) {
+      expect(pages[`../work/${p.id}/index.html`], `work/${p.id}/index.html is stale`).toBe(renderPaperPage(p, PAPERS))
+    }
   })
 })
