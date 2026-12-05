@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Links · Varun Kumar Saxena</title>
+    <meta
+      name="description"
+      content="Email, GitHub, LinkedIn, education and certifications for Varun Kumar Saxena, AI full-stack engineer."
+    />
+    <meta name="theme-color" content="#EFECE6" />
+    <meta name="color-scheme" content="light" />
+    <link rel="canonical" href="https://creed-online.github.io/Portfolio/links/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <meta property="og:type" content="profile" />
+    <meta property="og:site_name" content="Varun Kumar Saxena" />
+    <meta property="og:title" content="Links · Varun Kumar Saxena" />
+    <meta
+      property="og:description"
+      content="Email, GitHub, LinkedIn, education and certifications, in one place."
+    />
+    <meta property="og:url" content="https://creed-online.github.io/Portfolio/links/" />
+    <!-- TODO(owner): add og:image here once public/og-image.png exists (see index.html). -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Links · Varun Kumar Saxena" />
+    <meta
+      name="twitter:description"
+      content="Email, GitHub, LinkedIn, education and certifications, in one place."
+    />
+  </head>
+  <body>
+    <main class="lk">
+      <header class="lk__bar">
+        <span>Infotree</span>
+        <span aria-label="linkage distance from 1.0 to 0">d = 1.0 → 0</span>
+      </header>
+
+      <div class="lk__id">
+        <figure class="lk__portrait">
+          <img
+            data-links-portrait
+            src="/portrait/portrait-infrared.webp"
+            width="341"
+            height="519"
+            alt="Halftone portrait of Varun Kumar Saxena"
+            decoding="async"
+          />
+        </figure>
+        <div class="lk__name">
+          <h1 class="lk__title">Varun <i class="lk__hot">Kumar</i> Saxena</h1>
+          <p class="lk__role">AI full-stack engineer · [CITY]</p>
+        </div>
+      </div>
+
+      <!-- href is set from CONTACT in src/config.ts; mirror the email here for visitors without JS. -->
+      <a class="lk__cta" data-links-email href="mailto:hello@example.com">
+        <span><span aria-hidden="true">● </span>Email me</span><span aria-hidden="true">→</span>
+      </a>
+
+      <!-- Filled by src/infotree/** from src/infotree/data.ts. -->
+      <div class="lk__tree" data-infotree>
+        <noscript><p><a href="https://github.com/creed-online">GitHub</a></p></noscript>
+      </div>
+
+      <a class="lk__back" href="../">Read the portfolio <span aria-hidden="true">→</span></a>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

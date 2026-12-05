@@ -128,6 +128,8 @@ function boot(): void {
   wireWorkRows()
   watchLatent()
   mountPortraitLazy().catch((err: unknown) => console.error(err))
+  const infotree = document.querySelector<HTMLElement>('[data-infotree]')
+  if (infotree) import('./infotree').then((m) => m.mountInfotree(infotree)).catch((err: unknown) => console.error(err))
   const links = document.querySelector<HTMLElement>('[data-contact-links]')
   if (links) renderContact(links, contactLinks(CONTACT, base))
 

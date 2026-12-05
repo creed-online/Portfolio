@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from 'node:url'
 import { configDefaults } from 'vitest/config'
 import { defineConfig } from 'vite'
 
@@ -12,6 +13,11 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   build: {
     rolldownOptions: {
+      // Two pages: the portfolio, and /links (the Infotree for social bios).
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        links: fileURLToPath(new URL('./links/index.html', import.meta.url)),
+      },
       output: {
         // Vendor code changes far less often than the site, so it caches separately.
         codeSplitting: {
