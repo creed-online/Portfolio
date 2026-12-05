@@ -117,32 +117,35 @@
           </div>
 
           <!--
-            Mount contract (portrait module): #portrait is owned by src/portrait/**.
-            - .portrait__frame (aspect-ratio 341/519, 1.5px ink border, overflow hidden, position relative)
-              holds a static fallback <img data-portrait-fallback>. The module may replace or add to the
-              frame's children (dots canvas, lens), but should keep the "FIG. 0" tag on top.
-            - .portrait__caption is a flex row (space-between, wraps); the module may replace its
-              children (dot count / status / hint / replay button).
-            - The module adds `is-ready` to #portrait when it has taken over; until then the fallback shows.
+            Mount point for src/portrait/** (loaded lazily after first paint). The frame is the
+            module's button: until it takes over, the static fallback image below shows. The module
+            adds its layers inside the button and fills the caption's status, hint and replay button.
           -->
           <figure id="portrait" class="portrait-mount" data-mount="portrait">
-            <div class="portrait__frame" data-portrait-frame>
+            <button
+              type="button"
+              class="portrait__frame"
+              data-portrait-frame
+              aria-pressed="false"
+              aria-label="Portrait drawn in infrared halftone dots. Press to show the original photo."
+            >
               <img
                 class="portrait__fallback"
                 data-portrait-fallback
                 src="/portrait/portrait-infrared.webp"
                 width="341"
                 height="519"
-                alt="Portrait of Varun Kumar Saxena in a palace doorway, drawn in infrared halftone dots."
+                alt=""
                 decoding="async"
               />
-              <span class="portrait__tag" aria-hidden="true">FIG. 0</span>
-            </div>
+              <span class="portrait__tag" data-portrait-tag aria-hidden="true">FIG. 0</span>
+            </button>
             <figcaption class="portrait__caption" data-portrait-caption>
               <span class="portrait__status">
-                <span>Fig. 0 · portrait · t = 0</span>
-                <span class="muted">Varun Kumar Saxena, in infrared halftone</span>
+                <span data-portrait-status>Fig. 0 · portrait · t = 0</span>
+                <span class="muted" data-portrait-hint>Varun Kumar Saxena, in infrared halftone</span>
               </span>
+              <button type="button" class="portrait__replay" data-portrait-replay>↻ Re-run denoise</button>
             </figcaption>
           </figure>
         </section>
@@ -156,15 +159,8 @@
           </div>
           <figure class="latent__figure">
             <div class="latent__plot">
-              <!--
-                Mount contract (figure module): #figure-1 is owned by src/figure/**.
-                It is an empty, position:relative box, 560px tall (420px under 768px), with the left and
-                bottom ink axes and the paper grid as CSS. The module may fill it with anything and may
-                override its background. The axis labels are siblings, so they survive innerHTML resets.
-              -->
+              <!-- Mount point for src/figure/** (loaded lazily when this section nears the viewport). It draws its own grid, axes and UMAP labels. -->
               <div id="figure-1" class="figure-mount" data-mount="figure-1"></div>
-              <span class="latent__axis latent__axis--x" aria-hidden="true">UMAP-1 →</span>
-              <span class="latent__axis latent__axis--y" aria-hidden="true">UMAP-2 →</span>
             </div>
             <figcaption class="latent__caption" data-latent-caption>
               <b>Fig. 1.</b> 14 projects, skills and tools, embedded with MiniLM (384-d) and projected with UMAP.

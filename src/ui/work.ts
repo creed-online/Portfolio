@@ -111,3 +111,15 @@ export function renderLatentIndex(container: HTMLElement, data: EmbeddedData): v
   }
   container.replaceChildren(heading, ul)
 }
+
+/** True for a plain left click: no modifier keys, so "open in new tab" and friends keep working. */
+export function isPlainClick(e: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>): boolean {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
+}
+
+/** The project id of the work row a click landed on, or null. Works with any element inside the row. */
+export function rowProjectId(target: EventTarget | null): string | null {
+  const el = target as { closest?: (sel: string) => { dataset?: DOMStringMap } | null } | null
+  const row = el && typeof el.closest === 'function' ? el.closest('[data-project-id]') : null
+  return row?.dataset?.projectId ?? null
+}

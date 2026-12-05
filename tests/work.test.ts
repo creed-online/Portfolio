@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import rawText from '../public/data/projects.embedded.json?raw'
 import { validateEmbeddedData, type EmbeddedData, type EmbeddedProject } from '../src/data/projects'
-import { buildWorkRows, cosine, latentCaption, nearestNeighbour } from '../src/ui/work'
+import { buildWorkRows, cosine, isPlainClick, latentCaption, nearestNeighbour, rowProjectId } from '../src/ui/work'
 
 describe('cosine', () => {
   it('is 1 for parallel, 0 for orthogonal, -1 for opposite vectors', () => {
@@ -106,5 +106,26 @@ describe('work rows from the shipped data', () => {
   })
   it('writes the Fig. 1 caption from the data', () => {
     expect(latentCaption(data)).toMatch(/^\d+ projects, skills and tools, embedded with MiniLM \(384-d\) and projected with UMAP\./)
+  })
+})
+
+describe('isPlainClick / rowProjectId', () => {
+  const base = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }
+
+  it('accepts a plain left click only', () => {
+    expect(isPlainClick(base)).toBe(true)
+    expect(isPlainClick({ ...base, ctrlKey: true })).toBe(false)
+    expect(isPlainClick({ ...base, metaKey: true })).toBe(false)
+    expect(isPlainClick({ ...base, shiftKey: true })).toBe(false)
+    expect(isPlainClick({ ...base, altKey: true })).toBe(false)
+    expect(isPlainClick({ ...base, button: 1 })).toBe(false)
+  })
+
+  it('reads the project id from the nearest row', () => {
+    const row = { dataset: { projectId: 'rag-bot' } }
+    expect(rowProjectId({ closest: () => row } as unknown as EventTarget)).toBe('rag-bot')
+    expect(rowProjectId({ closest: () => null } as unknown as EventTarget)).toBeNull()
+    expect(rowProjectId(null)).toBeNull()
+    expect(rowProjectId({} as EventTarget)).toBeNull()
   })
 })

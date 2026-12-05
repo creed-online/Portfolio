@@ -7,7 +7,15 @@ import './style.css'
 import { CONTACT, DATA_URL, PORTRAIT_FALLBACK } from './config'
 import { loadEmbeddedData, type EmbeddedData } from './data/projects'
 import { contactLinks, renderContact } from './ui/contact'
-import { buildWorkRows, latentCaption, renderLatentIndex, renderWorkRows } from './ui/work'
+import type { FigureHandle } from './figure'
+import {
+  buildWorkRows,
+  isPlainClick,
+  latentCaption,
+  renderLatentIndex,
+  renderWorkRows,
+  rowProjectId,
+} from './ui/work'
 
 const base = import.meta.env.BASE_URL
 
@@ -43,8 +51,83 @@ function renderData(data: EmbeddedData): void {
  */
 export const embeddedData: Promise<EmbeddedData> = loadEmbeddedData(base + DATA_URL)
 
+/**
+ * Portrait: three.js is loaded with a dynamic import so the first paint is HTML and CSS only.
+ * The static fallback stays visible until the module draws its canvas, then it is hidden.
+ */
+async function mountPortraitLazy(): Promise<void> {
+  const el = document.querySelector<HTMLElement>('#portrait')
+  if (!el) return
+  const { mountPortrait } = await import('./portrait')
+  mountPortrait(el)
+  const frame = el.querySelector<HTMLElement>('[data-portrait-frame]')
+  const fallback = el.querySelector<HTMLElement>('[data-portrait-fallback]')
+  if (!frame || !fallback) return
+  const hide = () => {
+    if (frame.querySelector('canvas')) {
+      fallback.style.visibility = 'hidden'
+      observer.disconnect()
+    }
+  }
+  const observer = new MutationObserver(hide)
+  observer.observe(frame, { childList: true })
+  hide()
+}
+
+let figurePromise: Promise<FigureHandle | null> | null = null
+
+/** Mounts Fig. 1 once (loads three.js and the figure module on first call). */
+function ensureFigure(): Promise<FigureHandle | null> {
+  figurePromise ??= (async () => {
+    const host = document.querySelector<HTMLElement>('#figure-1')
+    if (!host) return null
+    const [{ mountFigure }, data] = await Promise.all([import('./figure'), embeddedData])
+    return mountFigure(host, data)
+  })().catch((err: unknown) => {
+    console.error(err)
+    return null
+  })
+  return figurePromise
+}
+
+function watchLatent(): void {
+  const section = document.querySelector<HTMLElement>('#latent')
+  if (!section) return
+  if (typeof IntersectionObserver === 'undefined') {
+    void ensureFigure()
+    return
+  }
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect()
+        void ensureFigure()
+      }
+    },
+    { rootMargin: '400px 0px' },
+  )
+  io.observe(section)
+}
+
+/** A click on a work row scrolls to Fig. 1 and highlights that project in it. */
+function wireWorkRows(): void {
+  const list = document.querySelector<HTMLElement>('[data-work-list]')
+  if (!list) return
+  list.addEventListener('click', (e) => {
+    const id = rowProjectId(e.target)
+    if (!id || !isPlainClick(e)) return
+    e.preventDefault()
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.querySelector('#latent')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+    void ensureFigure().then((fig) => fig?.focusItem(id))
+  })
+}
+
 function boot(): void {
   initPortraitFallback()
+  wireWorkRows()
+  watchLatent()
+  mountPortraitLazy().catch((err: unknown) => console.error(err))
   const links = document.querySelector<HTMLElement>('[data-contact-links]')
   if (links) renderContact(links, contactLinks(CONTACT, base))
 

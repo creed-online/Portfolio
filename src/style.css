@@ -286,6 +286,13 @@ a:hover {
 }
 .portrait__frame {
   position: relative;
+  isolation: isolate;
+  display: block;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
   width: 100%;
   aspect-ratio: 341 / 519;
   border: 1.5px solid var(--ink);
@@ -293,6 +300,8 @@ a:hover {
   overflow: hidden;
 }
 .portrait__fallback {
+  /* Sits under the portrait module's layers (they are prepended to the frame). */
+  z-index: -1;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -329,6 +338,21 @@ a:hover {
   flex-direction: column;
   gap: 4px;
 }
+.portrait__replay {
+  min-height: 44px;
+  padding: 0 14px;
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  font: inherit;
+  text-transform: uppercase;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.portrait__replay:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
 
 /* Section heads */
 .section-head {
@@ -363,28 +387,11 @@ a:hover {
 .latent__plot {
   position: relative;
 }
+/* The figure module draws the grid, axes and UMAP labels itself; the page gutter on
+   the left and the caption margin below leave room for its outside axis labels. */
 .figure-mount {
   position: relative;
   height: 560px;
-  border-left: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
-  background:
-    repeating-linear-gradient(0deg, transparent 0 69px, var(--rule) 69px 70px),
-    repeating-linear-gradient(90deg, transparent 0 69px, var(--rule) 69px 70px);
-}
-.latent__axis {
-  position: absolute;
-  font: 400 11px/1 var(--font-mono);
-  pointer-events: none;
-}
-.latent__axis--x {
-  left: 50%;
-  bottom: -30px;
-}
-.latent__axis--y {
-  left: -34px;
-  top: 46%;
-  transform: rotate(-90deg);
 }
 .latent__caption {
   max-width: 70ch;
@@ -553,9 +560,6 @@ a:hover {
   }
   .figure-mount {
     height: 420px;
-  }
-  .latent__axis--y {
-    left: -30px;
   }
   .latent__inner {
     padding-left: calc(var(--gutter) + 14px);
