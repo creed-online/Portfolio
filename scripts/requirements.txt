@@ -1,0 +1,5 @@
+fastembed==0.9.1
+numpy==2.4.6
+pytest==9.2.0
+scikit-learn==1.9.1
+umap-learn==0.6.0

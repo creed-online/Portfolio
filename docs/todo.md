@@ -25,11 +25,11 @@ Synced with [prd.md](prd.md) on 2026-12-05. Speed-first: Claude builds, the owne
 - [x] Subtitle *AI Full-Stack Engineer* fades in at `t = 0`
 
 ## 🔨 B. Embedding pipeline
-- [ ] `public/data/projects.json`: 8–10 placeholder items (PRD §6 model)
-- [ ] `scripts/embed.py` (fastembed → UMAP 3D → k-means → `projects.embedded.json`)
-- [ ] Python test for output shape
-- [ ] TS schema validator for project data **+ tests**
-- [ ] Generated JSON committed (the site never needs Python at build time)
+- [x] `public/data/projects.json`: 14 placeholder items (PRD §6 model)
+- [x] `scripts/embed.py` (fastembed → UMAP 3D → k-means → `projects.embedded.json`)
+- [x] Python test for output shape
+- [x] TS schema validator for project data **+ tests**
+- [x] Generated JSON committed (the site never needs Python at build time)
 
 ## 🎨 C. Design brief
 - [ ] Research 6–8 top WebGL / AI-engineer portfolios
