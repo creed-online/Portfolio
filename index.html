@@ -6,10 +6,10 @@
     <title>Varun Kumar Saxena · AI Full-Stack Engineer</title>
     <meta
       name="description"
-      content="Varun Kumar Saxena, AI full-stack engineer. LLM apps, retrieval, agents and the full-stack products around them, shown as an explorable embedding space."
+      content="Varun Kumar Saxena, AI full-stack engineer. I build AI products end to end: retrieval, agents, APIs and the interface people use. Selected work, mapped by embedding."
     />
-    <meta name="theme-color" content="#050607" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#EFECE6" />
+    <meta name="color-scheme" content="light" />
     <link rel="canonical" href="https://creed-online.github.io/Portfolio/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
@@ -19,7 +19,7 @@
     <meta property="og:title" content="Varun Kumar Saxena · AI Full-Stack Engineer" />
     <meta
       property="og:description"
-      content="Noise that denoises into a name, then breaks apart into an explorable embedding space of my work."
+      content="AI products built end to end, from the retrieval pipeline to the interface. Selected work, laid out as a map of embeddings."
     />
     <meta property="og:url" content="https://creed-online.github.io/Portfolio/" />
     <!-- TODO(owner): add a 1200x630 image at public/og-image.png, then uncomment these and
@@ -33,151 +33,205 @@
     <meta name="twitter:title" content="Varun Kumar Saxena · AI Full-Stack Engineer" />
     <meta
       name="twitter:description"
-      content="Noise that denoises into a name, then breaks apart into an explorable embedding space of my work."
+      content="AI products built end to end, from the retrieval pipeline to the interface. Selected work, laid out as a map of embeddings."
     />
   </head>
   <body>
-    <a class="skip-link" href="#explorer">Skip to projects</a>
+    <a class="skip-link" href="#main">Skip to content</a>
 
-    <div class="hud" data-hud>
-      <p class="hud__corner hud__corner--tl" aria-hidden="true">
-        <span class="hud__label">t =</span>
-        <span class="hud__value hud__value--t" data-hud-t>1000</span>
-        <span class="hud__label">· seed</span>
-        <span class="hud__value" data-hud-seed>42</span>
-      </p>
-      <p class="hud__corner hud__corner--tr" aria-hidden="true">
-        <span class="hud__value" data-hud-scene>01 / 05</span>
-        <span class="hud__dims" data-hud-dims>dims: 384 → 3 · method: UMAP</span>
-      </p>
-      <div class="hud__corner hud__corner--bl" data-hud-seedbox>
-        <button class="btn" type="button" data-new-seed>new seed</button>
-      </div>
-      <p class="hud__corner hud__corner--br hud__hint" data-scroll-hint>
-        scroll to denoise <span class="hud__arrow" aria-hidden="true">↓</span>
-      </p>
+    <div class="page">
+      <header class="masthead">
+        <p class="masthead__row">
+          <span>Vol. 01 — Portfolio</span>
+          <span>Varun Kumar Saxena</span>
+          <span>AI Full-Stack Engineer</span>
+          <span>[CITY], India — 2026</span>
+        </p>
+        <nav class="masthead__nav" aria-label="Sections">
+          <ul>
+            <li><a href="#work">Work</a></li>
+            <li><a href="#latent">Latent space</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="#contact">Contact</a></li>
+          </ul>
+        </nav>
+      </header>
     </div>
 
-    <main class="content" id="main">
-      <section id="hero" class="hero" aria-labelledby="hero-title">
-        <div class="hero__sticky">
-          <h1 id="hero-title" class="hero__title">Varun Kumar Saxena</h1>
-          <p class="hero__subtitle" data-hero-subtitle>AI Full-Stack Engineer</p>
-        </div>
-      </section>
-
-      <section id="transition" class="transition" aria-labelledby="transition-title">
-        <div class="transition__text">
-          <h2 id="transition-title" class="h2">Every project is a point.</h2>
-          <p class="body">
-            Each description is turned into 384 numbers by a small embedding model, then projected
-            down to three. Similar work lands close together.
-          </p>
-        </div>
-      </section>
-
-      <section id="explorer" class="explorer" aria-labelledby="explorer-title">
-        <div class="explorer__sticky">
-          <h2 id="explorer-title" class="explorer__title">Latent space</h2>
-
-          <div class="search" role="search" data-search>
-            <label class="visually-hidden" for="search-input">Search projects</label>
-            <span class="search__prompt" aria-hidden="true">&gt;</span>
-            <input
-              id="search-input"
-              class="search__input"
-              type="search"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="search vectors…"
-              aria-describedby="search-help"
-            />
-            <span class="search__key" aria-hidden="true">/</span>
-            <p id="search-help" class="visually-hidden">
-              Type to highlight matching projects. Press Enter to fly to the best match.
-            </p>
-            <p class="visually-hidden" aria-live="polite" data-search-status></p>
-          </div>
-
-          <ul class="legend" aria-label="Clusters" data-legend></ul>
-          <p class="explorer__help" data-explorer-help>drag to orbit · ctrl + scroll to zoom · click a point</p>
-
-          <nav class="projects" aria-labelledby="projects-title" data-projects>
-            <h3 id="projects-title" class="projects__title">Projects, skills and tools</h3>
-            <div data-project-list>
-              <noscript>
-                <p>The project list needs JavaScript. The source data is at data/projects.json.</p>
-              </noscript>
+    <main id="main">
+      <div class="page">
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero__text">
+            <div class="hero__name">
+              <h1 id="hero-title" class="hero__title">
+                Varun <i class="hero__hot">Kumar</i><br />Saxena<span class="hero__stop" aria-hidden="true"></span>
+              </h1>
+              <!-- Grain over the left side of the name (noise fading to clean type). -->
+              <svg class="hero__grain" aria-hidden="true" focusable="false">
+                <defs>
+                  <filter id="edm-noise">
+                    <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="7"></feTurbulence>
+                    <feColorMatrix values="0 0 0 0 .93  0 0 0 0 .92  0 0 0 0 .90  0 0 0 2.4 -1.1"></feColorMatrix>
+                  </filter>
+                  <linearGradient id="edm-ramp" x1="0" x2="1" y1="0" y2="0">
+                    <stop offset="0" stop-color="#fff" stop-opacity="1"></stop>
+                    <stop offset=".42" stop-color="#fff" stop-opacity="0"></stop>
+                  </linearGradient>
+                  <mask id="edm-mask"><rect width="100%" height="100%" fill="url(#edm-ramp)"></rect></mask>
+                </defs>
+                <rect width="100%" height="100%" filter="url(#edm-noise)" mask="url(#edm-mask)"></rect>
+              </svg>
             </div>
-          </nav>
-        </div>
-      </section>
 
-      <section id="about" class="about" aria-labelledby="about-title">
-        <div class="about__grid">
-          <div class="about__bio">
-            <p class="eyebrow">about</p>
-            <!-- PLACEHOLDER(owner): replace the heading and both paragraphs with your own words. -->
-            <h2 id="about-title" class="h2">Hi, I'm Varun.</h2>
-            <p class="body">
-              I build software around language models, end to end: the pipeline that feeds the
-              model, the API that serves it, the interface people use, and the evals that tell me
-              when an answer got worse.
+            <p class="scale" aria-label="Diffusion timestep: t equals 1000, noise, to t equals 0, signal">
+              <span aria-hidden="true">t = 1000</span>
+              <span class="scale__dots" aria-hidden="true"></span>
+              <span class="scale__tag" aria-hidden="true">noise → signal</span>
+              <span class="scale__line" aria-hidden="true"></span>
+              <span aria-hidden="true">t = 0</span>
             </p>
-            <p class="body">
-              The cloud above is my work, embedded with the same kind of model I ship with. Click
-              around, or get in touch.
-            </p>
-          </div>
 
-          <div class="terminal" role="group" aria-labelledby="terminal-title">
-            <div class="terminal__bar">
-              <span class="terminal__dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span id="terminal-title" class="terminal__title">contact</span>
-            </div>
-            <div class="terminal__body" data-terminal>
-              <p class="terminal__line">
-                <span class="terminal__cmd" data-cmd>&gt; contact --email</span>
-                <a class="terminal__out" data-contact="email" href="#">email</a>
-              </p>
-              <p class="terminal__line">
-                <span class="terminal__cmd" data-cmd>&gt; contact --github</span>
-                <a class="terminal__out" data-contact="github" href="#">github</a>
-              </p>
-              <p class="terminal__line">
-                <span class="terminal__cmd" data-cmd>&gt; contact --linkedin</span>
-                <a class="terminal__out" data-contact="linkedin" href="#">linkedin</a>
-              </p>
-              <!-- TODO(owner): restore a `contact --cv` line once public/cv.pdf exists (see CONTACT in src/config.ts). -->
-              <p class="terminal__line terminal__line--prompt" aria-hidden="true">
-                <span class="terminal__cmd">&gt;</span><span class="terminal__caret"></span>
-              </p>
+            <div class="abstract">
+              <div>
+                <h2 class="label">Abstract</h2>
+                <!-- [EDIT](owner): your own one-sentence pitch. -->
+                <p class="abstract__lead">
+                  I build AI products end to end: the retrieval pipeline, the agent, the API, and the interface
+                  someone actually clicks. <span class="muted">[EDIT]</span>
+                </p>
+              </div>
+              <div>
+                <h2 class="label">Methods</h2>
+                <p class="abstract__body">
+                  Python, TypeScript, FastAPI, React, Postgres + pgvector, LLM APIs, evaluation harnesses, Docker
+                  and Kubernetes.
+                </p>
+              </div>
+              <div>
+                <h2 class="label">Results</h2>
+                <!-- [EDIT](owner): replace the [N] placeholders. -->
+                <p class="abstract__body abstract__body--results">[N] products shipped · [N] years building.</p>
+                <p class="badge"><span class="badge__dot" aria-hidden="true"></span>Open to AI engineering roles</p>
+              </div>
             </div>
           </div>
+
+          <!--
+            Mount contract (portrait module): #portrait is owned by src/portrait/**.
+            - .portrait__frame (aspect-ratio 341/519, 1.5px ink border, overflow hidden, position relative)
+              holds a static fallback <img data-portrait-fallback>. The module may replace or add to the
+              frame's children (dots canvas, lens), but should keep the "FIG. 0" tag on top.
+            - .portrait__caption is a flex row (space-between, wraps); the module may replace its
+              children (dot count / status / hint / replay button).
+            - The module adds `is-ready` to #portrait when it has taken over; until then the fallback shows.
+          -->
+          <figure id="portrait" class="portrait-mount" data-mount="portrait">
+            <div class="portrait__frame" data-portrait-frame>
+              <img
+                class="portrait__fallback"
+                data-portrait-fallback
+                src="/portrait/portrait-infrared.webp"
+                width="341"
+                height="519"
+                alt="Portrait of Varun Kumar Saxena in a palace doorway, drawn in infrared halftone dots."
+                decoding="async"
+              />
+              <span class="portrait__tag" aria-hidden="true">FIG. 0</span>
+            </div>
+            <figcaption class="portrait__caption" data-portrait-caption>
+              <span class="portrait__status">
+                <span>Fig. 0 · portrait · t = 0</span>
+                <span class="muted">Varun Kumar Saxena, in infrared halftone</span>
+              </span>
+            </figcaption>
+          </figure>
+        </section>
+      </div>
+
+      <section id="latent" class="latent" aria-labelledby="latent-title">
+        <div class="page latent__inner">
+          <div class="section-head">
+            <h2 id="latent-title" class="display-2">The work, <i>embedded</i>.</h2>
+            <p class="label label--lg">Fig. 1 — drag · hover · click</p>
+          </div>
+          <figure class="latent__figure">
+            <div class="latent__plot">
+              <!--
+                Mount contract (figure module): #figure-1 is owned by src/figure/**.
+                It is an empty, position:relative box, 560px tall (420px under 768px), with the left and
+                bottom ink axes and the paper grid as CSS. The module may fill it with anything and may
+                override its background. The axis labels are siblings, so they survive innerHTML resets.
+              -->
+              <div id="figure-1" class="figure-mount" data-mount="figure-1"></div>
+              <span class="latent__axis latent__axis--x" aria-hidden="true">UMAP-1 →</span>
+              <span class="latent__axis latent__axis--y" aria-hidden="true">UMAP-2 →</span>
+            </div>
+            <figcaption class="latent__caption" data-latent-caption>
+              <b>Fig. 1.</b> 14 projects, skills and tools, embedded with MiniLM (384-d) and projected with UMAP.
+              Filled dots are shipped projects; the highlighted one is the nearest match to your search.
+            </figcaption>
+          </figure>
+          <!-- Plain list of every item for search engines and screen readers, filled from the data. -->
+          <div class="visually-hidden" data-latent-index>
+            <noscript>
+              <p>The interactive figure needs JavaScript. The project list is in the Work index below and at data/projects.json.</p>
+            </noscript>
+          </div>
         </div>
-        <footer class="footer">
-          <span>Varun Kumar Saxena</span>
-          <span>built with three.js · embeddings: all-MiniLM-L6-v2 → UMAP</span>
-        </footer>
       </section>
+
+      <div class="page">
+        <section id="work" class="work" aria-labelledby="work-title">
+          <h2 id="work-title" class="visually-hidden">Work index</h2>
+          <div class="work__head" aria-hidden="true">
+            <span>No.</span><span>Project</span><span>Nearest neighbour</span><span>Cluster</span><span>Year</span>
+          </div>
+          <ol class="work__list" data-work-list>
+            <noscript>
+              <li class="work__empty">The work index needs JavaScript. The data is at data/projects.json.</li>
+            </noscript>
+          </ol>
+        </section>
+
+        <section id="about" class="about" aria-labelledby="about-title">
+          <h2 id="about-title" class="label label--lg">About</h2>
+          <div class="about__body">
+            <!-- [EDIT](owner): replace both paragraphs with your own words. -->
+            <p class="about__lead">
+              I'm Varun. I like the whole of a product, not just the model in the middle of it.
+              <span class="muted">[EDIT]</span>
+            </p>
+            <p class="about__text">
+              Most of my work sits where language models meet ordinary software: a retrieval step that has to
+              find the right paragraph, an API that has to stay up, a screen someone uses on a slow phone, and
+              the evals that tell me when an answer got worse. I write the Python and the TypeScript, and I
+              ship it. <span class="muted">[EDIT]</span>
+            </p>
+            <p class="about__text">
+              The figure above is my work, embedded with the same kind of model I build with. Similar projects
+              land close together. If something there looks like your problem, write to me.
+              <span class="muted">[EDIT]</span>
+            </p>
+          </div>
+        </section>
+      </div>
     </main>
 
-    <div class="labels" aria-hidden="true" data-cluster-labels></div>
-    <div class="hover-label" aria-hidden="true" data-hover-label>
-      <span class="hover-label__glyph" data-hover-glyph></span>
-      <span class="hover-label__name" data-hover-name></span>
-      <span class="hover-label__cluster" data-hover-cluster></span>
-    </div>
-
-    <aside class="panel" id="project-panel" role="dialog" aria-modal="false" aria-labelledby="panel-title" hidden data-panel>
-      <button class="btn panel__close" type="button" data-panel-close aria-label="Close project">close ✕</button>
-      <p class="panel__tag" data-panel-tag></p>
-      <h2 id="panel-title" class="panel__title" tabindex="-1" data-panel-title></h2>
-      <p class="panel__summary" data-panel-summary></p>
-      <p class="panel__desc" data-panel-desc></p>
-      <p class="panel__stack" data-panel-stack></p>
-      <p class="panel__links" data-panel-links></p>
-    </aside>
+    <footer id="contact" class="contact">
+      <div class="page contact__inner">
+        <p class="contact__title">Correspondence<br /><i>welcome.</i></p>
+        <!-- Links are filled from CONTACT in src/config.ts; the CV link is added only when one is set. -->
+        <ul class="contact__links" data-contact-links>
+          <li>
+            <a class="contact__email" data-contact="email" href="mailto:hello@example.com"
+              >✉ <span data-contact-text>[YOUR EMAIL]</span> →</a
+            >
+          </li>
+          <li><a data-contact="github" href="https://github.com/creed-online"><span data-contact-text>github.com/creed-online</span></a></li>
+          <li><a data-contact="linkedin" href="#contact"><span data-contact-text>LinkedIn</span></a></li>
+        </ul>
+      </div>
+    </footer>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
