@@ -107,3 +107,12 @@ def test_real_model_end_to_end(tmp_path):
     embed.main(["--input", str(embed.ROOT / "public/data/projects.json"), "--output", str(out)])
     data = json.loads(out.read_text(encoding="utf-8"))
     assert len(data["items"][0]["embedding"]) == 384
+
+
+def test_same_seed_is_deterministic():
+    emb = fake_embeddings()
+    pos_a, used_a = embed.reduce(emb, "umap", 42)
+    pos_b, used_b = embed.reduce(emb, "umap", 42)
+    assert used_a == used_b
+    assert np.allclose(pos_a, pos_b)
+    assert np.array_equal(embed.cluster(emb, 4, 42), embed.cluster(emb, 4, 42))

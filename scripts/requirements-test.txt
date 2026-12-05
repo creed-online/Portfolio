@@ -1,0 +1,6 @@
+# CI test deps: everything the unit tests import, without fastembed (the slow model
+# tests are skipped by default). Keep versions in sync with requirements.txt.
+numpy==2.4.6
+scikit-learn==1.9.1
+umap-learn==0.6.0
+pytest==9.2.0
