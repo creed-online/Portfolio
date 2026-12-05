@@ -91,9 +91,9 @@ export const LATENT = {
 
 /** Bloom: subtle, so the name never blurs. Off on mobile and low-end devices. */
 export const BLOOM = {
-  strength: 0.35,
-  radius: 0.25,
-  threshold: 0.72,
+  strength: 0.22,
+  radius: 0.1,
+  threshold: 0.8,
 } as const
 
 /** Adaptive quality (design.md §6): step down if frames stay slow. */
