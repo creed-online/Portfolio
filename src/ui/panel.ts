@@ -20,6 +20,8 @@ export class ProjectPanel {
   private closeButton: HTMLButtonElement
   private returnFocus: HTMLElement | null = null
   private closeTimer = 0
+  private settleTimer = 0
+  private sheetQuery = window.matchMedia('(max-width: 767px)')
   private isOpenValue = false
   private onCloseCb: (() => void) | null = null
 
@@ -45,7 +47,7 @@ export class ProjectPanel {
   get coverage(): { x: number; y: number } {
     if (!this.isOpenValue) return { x: 0, y: 0 }
     const rect = this.root.getBoundingClientRect()
-    const sheet = window.matchMedia('(max-width: 767px)').matches
+    const sheet = this.sheetQuery.matches
     return sheet ? { x: 0, y: rect.height } : { x: rect.width, y: 0 }
   }
 
@@ -69,17 +71,21 @@ export class ProjectPanel {
 
     this.root.hidden = false
     this.isOpenValue = true
+    document.documentElement.classList.add('has-panel')
     // Next frame so the transition runs from the closed state.
     requestAnimationFrame(() => {
       this.root.classList.add('is-open')
       this.title.focus({ preventScroll: true })
     })
-    window.setTimeout(() => this.root.classList.add('is-settled'), OPEN_MS)
+    window.clearTimeout(this.settleTimer)
+    this.settleTimer = window.setTimeout(() => this.root.classList.add('is-settled'), OPEN_MS)
   }
 
   close(): void {
     if (!this.isOpenValue) return
     this.isOpenValue = false
+    window.clearTimeout(this.settleTimer)
+    document.documentElement.classList.remove('has-panel')
     this.root.classList.remove('is-open', 'is-settled')
     this.closeTimer = window.setTimeout(() => {
       this.root.hidden = true
@@ -94,6 +100,8 @@ export class ProjectPanel {
     this.closeButton.removeEventListener('click', this.handleClose)
     document.removeEventListener('keydown', this.handleKey)
     window.clearTimeout(this.closeTimer)
+    window.clearTimeout(this.settleTimer)
+    document.documentElement.classList.remove('has-panel')
   }
 
   private handleClose = (): void => this.close()

@@ -1,16 +1,25 @@
 import { CONTACT } from '../config'
 
-type ContactKey = keyof typeof CONTACT
+type ContactKey = 'email' | 'github' | 'linkedin' | 'cv'
+export interface ContactInfo {
+  email: string
+  github: string
+  linkedin: string
+  cv?: string
+}
 
-/** Display text and href for each contact command. Relative paths resolve against the site base. */
-export function contactLinks(contact: Record<ContactKey, string>, base = '/'): Record<ContactKey, { text: string; href: string }> {
+/**
+ * Display text and href for each contact command. Relative paths resolve against the site base.
+ * `cv` is only present when a CV path is configured.
+ */
+export function contactLinks(contact: ContactInfo, base = '/'): Partial<Record<ContactKey, { text: string; href: string }>> {
   const strip = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
   const resolve = (href: string) => (/^[a-z]+:|^\//i.test(href) ? href : base + href)
   return {
     email: { text: contact.email, href: `mailto:${contact.email}` },
     github: { text: strip(contact.github), href: contact.github },
     linkedin: { text: strip(contact.linkedin), href: contact.linkedin },
-    cv: { text: 'download cv (pdf)', href: resolve(contact.cv) },
+    ...(contact.cv ? { cv: { text: 'download cv (pdf)', href: resolve(contact.cv) } } : {}),
   }
 }
 
@@ -39,9 +48,13 @@ export function initTerminal(root: HTMLElement, reducedMotion: boolean): () => v
 
   const cmds = [...root.querySelectorAll<HTMLElement>('[data-cmd]')]
   const texts = cmds.map((c) => c.textContent ?? '')
-  // Screen readers get the full text straight away; only the visual typing is staged.
+  // Screen readers get a hidden full-text copy straight away; only the visual typing is staged.
   cmds.forEach((c, i) => {
-    c.setAttribute('aria-label', texts[i])
+    const copy = document.createElement('span')
+    copy.className = 'visually-hidden'
+    copy.textContent = texts[i]
+    c.before(copy)
+    c.setAttribute('aria-hidden', 'true')
     c.textContent = ''
     c.parentElement?.classList.add('is-pending')
   })

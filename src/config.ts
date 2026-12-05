@@ -105,13 +105,14 @@ export const QUALITY = {
 
 /**
  * Contact links for the terminal in the About section.
- * TODO(owner): replace every value below with your real details.
+ * TODO(owner): these are PLACEHOLDERS. Replace each value with your real details.
+ * TODO(owner): to add a CV, put it at public/cv.pdf, add `cv: 'cv.pdf'` here and restore
+ * the `contact --cv` line in index.html (handled by contactLinks()).
  */
-export const CONTACT = {
-  email: 'hello@example.com',
-  github: 'https://github.com/creed-online',
-  linkedin: 'https://www.linkedin.com/in/your-handle',
-  cv: 'cv.pdf',
-} as const
+export const CONTACT: { email: string; github: string; linkedin: string; cv?: string } = {
+  email: 'hello@example.com', // TODO(owner): placeholder
+  github: 'https://github.com/creed-online', // TODO(owner): confirm
+  linkedin: 'https://www.linkedin.com/in/your-handle', // TODO(owner): placeholder
+}
 
 export const DATA_URL = 'data/projects.embedded.json'

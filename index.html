@@ -13,7 +13,7 @@
     <link rel="canonical" href="https://creed-online.github.io/Portfolio/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-    <!-- Open Graph / Twitter. TODO(owner): add a 1200x630 image at public/og-image.png. -->
+    <!-- Open Graph / Twitter. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Varun Kumar Saxena" />
     <meta property="og:title" content="Varun Kumar Saxena · AI Full-Stack Engineer" />
@@ -22,16 +22,19 @@
       content="Noise that denoises into a name, then breaks apart into an explorable embedding space of my work."
     />
     <meta property="og:url" content="https://creed-online.github.io/Portfolio/" />
+    <!-- TODO(owner): add a 1200x630 image at public/og-image.png, then uncomment these and
+         switch twitter:card to summary_large_image.
     <meta property="og:image" content="https://creed-online.github.io/Portfolio/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://creed-online.github.io/Portfolio/og-image.png" />
+    -->
+    <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Varun Kumar Saxena · AI Full-Stack Engineer" />
     <meta
       name="twitter:description"
       content="Noise that denoises into a name, then breaks apart into an explorable embedding space of my work."
     />
-    <meta name="twitter:image" content="https://creed-online.github.io/Portfolio/og-image.png" />
   </head>
   <body>
     <a class="skip-link" href="#explorer">Skip to projects</a>
@@ -145,10 +148,7 @@
                 <span class="terminal__cmd" data-cmd>&gt; contact --linkedin</span>
                 <a class="terminal__out" data-contact="linkedin" href="#">linkedin</a>
               </p>
-              <p class="terminal__line">
-                <span class="terminal__cmd" data-cmd>&gt; contact --cv</span>
-                <a class="terminal__out" data-contact="cv" href="#">cv</a>
-              </p>
+              <!-- TODO(owner): restore a `contact --cv` line once public/cv.pdf exists (see CONTACT in src/config.ts). -->
               <p class="terminal__line terminal__line--prompt" aria-hidden="true">
                 <span class="terminal__cmd">&gt;</span><span class="terminal__caret"></span>
               </p>

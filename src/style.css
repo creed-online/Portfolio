@@ -7,7 +7,7 @@
   --line-hi: rgba(231, 236, 239, 0.32);
   --text: #e7ecef;
   --text-2: #9aa4ad;
-  --text-3: #66707a;
+  --text-3: #7a858f; /* 5.4:1 on --bg */
   --accent: #ff5a36;
 
   --p-noise: #6b7580;
@@ -116,16 +116,6 @@ a:hover {
 
 .is-explorer .about {
   pointer-events: auto;
-}
-
-/* One faint edge vignette (design.md §2). */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.4) 100%);
 }
 
 .content {
@@ -286,7 +276,6 @@ body::after {
 }
 
 .hud__label {
-  /* --text-3 is about 4:1 on --bg; fine for these aria-hidden readout labels only. */
   color: var(--text-3);
 }
 
@@ -297,7 +286,6 @@ body::after {
 
 .hud__value--t {
   display: inline-block;
-  min-width: 4ch;
 }
 
 .hud__value--t.is-live {
@@ -537,6 +525,17 @@ body::after {
   letter-spacing: 0.08em;
   color: var(--text-2);
   text-align: right;
+}
+
+/* The panel covers the right side: get the top-right HUD and help out of its way. */
+.hud__corner--tr,
+.explorer__help {
+  transition: opacity 300ms var(--ease-out);
+}
+
+.has-panel .hud__corner--tr,
+.has-panel .explorer__help {
+  opacity: 0;
 }
 
 /* Keyboard list for the explorer: hidden visually, focus shows the point label instead. */
