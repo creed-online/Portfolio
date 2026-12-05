@@ -742,3 +742,53 @@
   background: #ff2e4d;
   text-decoration: none;
 }
+
+/* Nearest Neighbour (src/games/nn): the figure's side. The game's cards live in game.css. */
+.fig1.is-playing .fig1__search {
+  display: none;
+}
+
+.fig1__game-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.fig1__game-line.is-shown {
+  visibility: visible;
+}
+
+.fig1__game-line line {
+  stroke: var(--fig-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.fig1__game-line.is-animated.is-shown line {
+  animation: fig1-line-in 0.45s ease-out both;
+}
+
+@keyframes fig1-line-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fig1__label.is-pick {
+  opacity: 1;
+}
+
+.fig1.is-playing .fig1__plot {
+  cursor: crosshair;
+}
+
+.fig1__list-play[hidden] {
+  display: none !important;
+}

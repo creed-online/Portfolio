@@ -95,3 +95,45 @@ export function labelOrder(items: readonly StyleItem[], search: SearchState, hov
   }
   return items.map((_, i) => i).sort((a, b) => key(a) - key(b))
 }
+
+/** Nearest Neighbour (src/games/nn): what the figure shows while the game runs. */
+export interface GameLook {
+  /** 'prompt' waits for a click; 'reveal' and 'end' show the last pick against the true neighbour. */
+  phase: 'prompt' | 'reveal' | 'end'
+  /** The prompt's source item: its dot and label are hidden. */
+  hidden: string | null
+  pick: string | null
+  /** The true neighbour: the single infrared dot. */
+  best: string | null
+}
+
+/** Dot opacity while a game prompt is up. */
+export const GAME_DIM_ALPHA = 0.55
+/** The picked dot on reveal: paper fill, ink ring. */
+export const PICK_DOT_PX = 16
+
+/** Point styles during the game (replaces pointStyles; no search, no infrared hover fill). */
+export function gameStyles(
+  items: readonly StyleItem[],
+  look: GameLook,
+  hovered: number,
+  out: PointStyles = allocStyles(items.length),
+): PointStyles {
+  const revealing = look.phase !== 'prompt'
+  items.forEach((it, i) => {
+    const isBest = revealing && look.best === it.id
+    const isPick = revealing && look.pick === it.id && !isBest
+    out.hot[i] = isBest ? 1 : 0
+    out.fill[i] = isPick ? 0 : it.kind === 'project' ? 1 : 0
+    out.size[i] = isBest ? dotSize(it.kind, true, false) : isPick ? PICK_DOT_PX : dotSize(it.kind, false, !revealing && i === hovered)
+    out.alpha[i] = look.hidden === it.id ? 0 : isBest || isPick ? 1 : revealing ? DIM_ALPHA : GAME_DIM_ALPHA
+  })
+  return out
+}
+
+/** Label order during the game: the true neighbour, the pick, the hovered item, then the usual order. */
+export function gameLabelOrder(items: readonly StyleItem[], look: GameLook, hovered: number): number[] {
+  const base = labelOrder(items, EMPTY_SEARCH, hovered)
+  const first = (look.phase === 'prompt' ? [] : [look.best, look.pick]).map((id) => items.findIndex((it) => it.id === id)).filter((i) => i >= 0)
+  return [...new Set([...first, ...base])]
+}

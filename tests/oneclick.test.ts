@@ -3,7 +3,7 @@ import rawText from '../public/data/projects.embedded.json?raw'
 import { linkKind, projectUrl, urlHost } from '../src/data/links'
 import { validateEmbeddedData } from '../src/data/projects'
 import { searchState } from '../src/figure/styles'
-import { launchHint, launchTarget, parseLaunch } from '../src/latent/launch'
+import { launchHint, launchTarget, parseLaunch, PLAY_TARGET } from '../src/latent/launch'
 import { panelLaunchLabel } from '../src/ui/panel'
 import { anchorBeside, clampPreview, figLetter, PREVIEW_MARGIN, PREVIEW_OFFSET } from '../src/ui/preview'
 import { isEditable, isSearchShortcut } from '../src/ui/shortcut'
@@ -80,15 +80,15 @@ describe('clampPreview', () => {
 
 describe('parseLaunch', () => {
   it('strips a leading "open " in any case', () => {
-    expect(parseLaunch('open argoes')).toEqual({ query: 'argoes', explicitOpen: true })
-    expect(parseLaunch('  OPEN   Spok1 ')).toEqual({ query: 'Spok1', explicitOpen: true })
-    expect(parseLaunch('Open arg')).toEqual({ query: 'arg', explicitOpen: true })
+    expect(parseLaunch('open argoes')).toEqual({ query: 'argoes', explicitOpen: true, play: false })
+    expect(parseLaunch('  OPEN   Spok1 ')).toEqual({ query: 'Spok1', explicitOpen: true, play: false })
+    expect(parseLaunch('Open arg')).toEqual({ query: 'arg', explicitOpen: true, play: false })
   })
   it('leaves other queries alone', () => {
-    expect(parseLaunch('argoes')).toEqual({ query: 'argoes', explicitOpen: false })
-    expect(parseLaunch('open')).toEqual({ query: 'open', explicitOpen: false })
-    expect(parseLaunch('opensource')).toEqual({ query: 'opensource', explicitOpen: false })
-    expect(parseLaunch('')).toEqual({ query: '', explicitOpen: false })
+    expect(parseLaunch('argoes')).toEqual({ query: 'argoes', explicitOpen: false, play: false })
+    expect(parseLaunch('open')).toEqual({ query: 'open', explicitOpen: false, play: false })
+    expect(parseLaunch('opensource')).toEqual({ query: 'opensource', explicitOpen: false, play: false })
+    expect(parseLaunch('')).toEqual({ query: '', explicitOpen: false, play: false })
   })
 })
 
@@ -172,5 +172,19 @@ describe('panelLaunchLabel', () => {
     expect(panelLaunchLabel('live')).toBe('Open live ↗')
     expect(panelLaunchLabel('repo')).toBe('View repo ↗')
     expect(panelLaunchLabel(null)).toBe('')
+  })
+})
+
+describe('play command', () => {
+  it('parses "play" and "> play" in any case, with spaces', () => {
+    for (const q of ['play', '> play', '>play', '  PLAY ', '> Play']) expect(parseLaunch(q).play, q).toBe(true)
+  })
+
+  it('does not treat other queries as play', () => {
+    for (const q of ['player', 'play argoes', 'open play', '>> play', '', 'replay']) expect(parseLaunch(q).play, q).toBe(false)
+  })
+
+  it('hints the game', () => {
+    expect(launchHint(PLAY_TARGET)).toBe('play nearest neighbour')
   })
 })

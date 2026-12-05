@@ -7,16 +7,22 @@ export interface LaunchQuery {
   query: string
   /** True when the visitor typed "open …". */
   explicitOpen: boolean
+  /** True for "play" or "> play": start the Nearest Neighbour game. */
+  play: boolean
 }
 
 const OPEN_PREFIX = /^\s*open\s+/i
+const PLAY = /^\s*>?\s*play\s*$/i
 
 export function parseLaunch(q: string): LaunchQuery {
   const explicitOpen = OPEN_PREFIX.test(q)
-  return { query: (explicitOpen ? q.replace(OPEN_PREFIX, '') : q).trim(), explicitOpen }
+  return { query: (explicitOpen ? q.replace(OPEN_PREFIX, '') : q).trim(), explicitOpen, play: PLAY.test(q) }
 }
 
-export type LaunchTarget = { kind: 'open'; url: string } | { kind: 'focus'; id: string } | null
+export type LaunchTarget = { kind: 'open'; url: string } | { kind: 'focus'; id: string } | { kind: 'play' } | null
+
+/** The Enter action for "play" / "> play". */
+export const PLAY_TARGET: LaunchTarget = { kind: 'play' }
 
 export interface LaunchItem extends Linkable {
   id: string
@@ -32,8 +38,9 @@ export function launchTarget(state: { best: string | null }, items: readonly Lau
   return url ? { kind: 'open', url } : { kind: 'focus', id: it.id }
 }
 
-/** The hint under the search input, without the ↵ glyph: "open argoes.app", "show in figure" or "". */
+/** The hint under the search input, without the ↵ glyph: "open argoes.app", "show in figure", "play nearest neighbour" or "". */
 export function launchHint(target: LaunchTarget): string {
   if (!target) return ''
+  if (target.kind === 'play') return 'play nearest neighbour'
   return target.kind === 'open' ? `open ${urlHost(target.url)}` : 'show in figure'
 }

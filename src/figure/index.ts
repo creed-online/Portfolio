@@ -1,7 +1,8 @@
 import './figure.css'
 import { projectUrl, urlHost } from '../data/links'
 import type { EmbeddedData, EmbeddedProject } from '../data/projects'
-import { launchHint, launchTarget, parseLaunch } from '../latent/launch'
+import { launchHint, launchTarget, parseLaunch, PLAY_TARGET } from '../latent/launch'
+import type { NNController } from '../games/nn/game'
 import { clusterCentroids } from '../latent/clusters'
 import { pickNearest, type ScreenPoint } from '../latent/pick'
 import { EditorialPanel, type PanelContent } from '../ui/panel'
@@ -12,7 +13,17 @@ import { showingText } from './announce'
 import { allocLabels, layoutLabels, MODE_CLUSTER, type Rect } from './labels'
 import { nearestNeighbours } from './neighbours'
 import { damp, dragRotation, rotationToward, swayYaw, type Rotation } from './rotation'
-import { allocStyles, EMPTY_SEARCH, labelOrder, pointStyles, searchState, type SearchState } from './styles'
+import {
+  allocStyles,
+  EMPTY_SEARCH,
+  gameLabelOrder,
+  gameStyles,
+  labelOrder,
+  pointStyles,
+  searchState,
+  type GameLook,
+  type SearchState,
+} from './styles'
 import { SVGView } from './svg'
 import type { FigureView } from './view'
 
@@ -135,6 +146,11 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const list = h('nav', 'fig1__list fig1__sr-focusable')
   list.setAttribute('aria-label', 'Fig. 1 items by cluster')
   const buttons: HTMLButtonElement[] = []
+  const links: HTMLAnchorElement[] = []
+  // The game's keyboard and screen-reader way in (sighted visitors type "> play").
+  const playButton = h('button', 'fig1__list-button fig1__list-play', 'Play Nearest Neighbour')
+  playButton.type = 'button'
+  list.append(playButton)
   for (const id of data.clusters.map((c) => c.id)) {
     const members = items.map((it, i) => [it, i] as const).filter(([it]) => it.cluster === id)
     if (members.length === 0) continue
@@ -151,6 +167,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
         a.target = '_blank'
         a.rel = 'noopener'
         a.dataset.index = String(i)
+        links[i] = a
         li.append(a, ' ')
       }
       const b = h('button', 'fig1__list-button', url ? 'Details' : `${it.title} (${it.kind})`)
@@ -177,7 +194,17 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     return s
   })
 
-  plot.append(canvasLayer, labelLayer, card, searchRow, axisX, axisY)
+  // Nearest Neighbour: the dashed pick → neighbour line (under the labels) and the game's own layer.
+  const SVG_NS = 'http://www.w3.org/2000/svg'
+  const gameLine = document.createElementNS(SVG_NS, 'svg')
+  gameLine.setAttribute('class', 'fig1__game-line')
+  gameLine.setAttribute('aria-hidden', 'true')
+  const gameLineEl = document.createElementNS(SVG_NS, 'line')
+  gameLine.append(gameLineEl)
+  const gameLayer = h('div', 'nn-layer')
+  gameLayer.hidden = true
+
+  plot.append(canvasLayer, gameLine, labelLayer, card, searchRow, axisX, axisY, gameLayer)
   root.append(plot, status, list)
   el.replaceChildren(root)
 
@@ -202,6 +229,12 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   let dirty = true
   let disposed = false
   let reserved: Rect | null = null
+  let game: NNController | null = null
+  let look: GameLook | null = null
+  let gameLoading = false
+  let lookPick = -1
+  let lookBest = -1
+  let lookHidden = -1
 
   const screen: ScreenPoint[] = items.map(() => ({ x: NaN, y: NaN, depth: Infinity }))
   const clusterScreen: ScreenPoint[] = clusterIds.map(() => ({ x: NaN, y: NaN, depth: Infinity }))
@@ -251,16 +284,23 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   // ---------- styles / labels ----------
   function applyState(): void {
-    pointStyles(items, search, hovered, styles)
+    if (look) gameStyles(items, look, hovered, styles)
+    else pointStyles(items, search, hovered, styles)
     view.setStyles(styles)
-    order = labelOrder(items, search, hovered)
+    order = look ? gameLabelOrder(items, look, hovered) : labelOrder(items, search, hovered)
     for (let k = 0; k < clusterIds.length; k++) order.push(n + k)
+    const revealing = look !== null && look.phase !== 'prompt'
     items.forEach((it, i) => {
       const lab = labels[i]
-      lab.classList.toggle('is-hot', search.best === it.id)
+      const hot = look ? revealing && i === lookBest : search.best === it.id
+      const pick = revealing && i === lookPick && i !== lookBest
+      const text = pick ? `your pick: ${it.title}` : it.title
+      if (lab.textContent !== text) lab.textContent = text
+      lab.classList.toggle('is-hot', hot)
+      lab.classList.toggle('is-pick', pick)
       lab.classList.toggle('is-hover', i === hovered)
-      lab.classList.toggle('is-dim', styles.alpha[i] < 1)
-      L.forced[i] = search.best === it.id || i === hovered ? 1 : 0
+      lab.classList.toggle('is-dim', styles.alpha[i] < 1 && !pick)
+      L.forced[i] = hot || pick || i === hovered ? 1 : 0
       L.r[i] = styles.size[i] / 2
     })
     measureLabels()
@@ -279,7 +319,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function updateCard(): void {
     const it = hovered >= 0 ? items[hovered] : null
-    if (!it || panel.isOpen) {
+    if (!it || panel.isOpen || look) {
       card.classList.remove('is-shown')
       return
     }
@@ -303,10 +343,11 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   function placeLabels(): void {
     for (let i = 0; i < n; i++) {
       const p = screen[i]
-      const ok = p.depth >= -1 && p.depth <= 1
+      const ok = p.depth >= -1 && p.depth <= 1 && i !== lookHidden
       L.x[i] = ok ? p.x : NaN
       L.y[i] = ok ? p.y : NaN
     }
+    placeGameLine()
     for (let k = 0; k < clusterIds.length; k++) {
       const p = clusterScreen[k]
       const ok = p.depth >= -1 && p.depth <= 1
@@ -343,6 +384,18 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     }
   }
 
+  function placeGameLine(): void {
+    const show = look !== null && look.phase !== 'prompt' && lookPick >= 0 && lookBest >= 0 && lookPick !== lookBest
+    gameLine.classList.toggle('is-shown', show)
+    if (!show) return
+    const a = screen[lookPick]
+    const b = screen[lookBest]
+    gameLineEl.setAttribute('x1', a.x.toFixed(1))
+    gameLineEl.setAttribute('y1', a.y.toFixed(1))
+    gameLineEl.setAttribute('x2', b.x.toFixed(1))
+    gameLineEl.setAttribute('y2', b.y.toFixed(1))
+  }
+
   // ---------- loop ----------
   const running = () => visibleRatio > 0 && pageVisible && !disposed
 
@@ -363,7 +416,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000))
     lastNow = now
     const interacting = drag !== null || (hovered >= 0 && hoverSource === 'pointer')
-    const idle = !reduced && view.kind === 'webgl' && !interacting && now - lastInteraction > IDLE_AFTER_MS
+    const idle = !look && !reduced && view.kind === 'webgl' && !interacting && now - lastInteraction > IDLE_AFTER_MS
     if (reduced) {
       cur.yaw = target.yaw
       cur.pitch = target.pitch
@@ -443,8 +496,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   // ---------- search ----------
   function runSearch(q: string): string[] {
-    search = searchState(parseLaunch(q).query, items)
-    const launch = launchTarget(search, items)
+    const parsed = parseLaunch(q)
+    search = parsed.play ? EMPTY_SEARCH : searchState(parsed.query, items)
+    const launch = parsed.play ? PLAY_TARGET : launchTarget(search, items)
     const hintText = launchHint(launch)
     if (hintText) {
       const key = h('span', 'fig1__hint-key', '↵')
@@ -452,7 +506,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     } else {
       hint.replaceChildren()
     }
-    if (!search.query) {
+    if (parsed.play) {
+      status.textContent = 'Press Enter to play Nearest Neighbour, a five-round game in this figure.'
+    } else if (!search.query) {
       status.textContent = ''
     } else if (search.ranked.length === 0) {
       status.textContent = `No matches for “${search.query}”.`
@@ -468,12 +524,17 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function onInput(): void {
+    if (game) return
     runSearch(input.value)
   }
 
   function onSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Enter') {
       e.preventDefault()
+      if (parseLaunch(input.value).play) {
+        void startGame()
+        return
+      }
       const launch = launchTarget(search, items)
       if (launch?.kind === 'open') {
         openUrl(launch.url)
@@ -549,6 +610,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       }
     }
     if (e.pointerType === 'touch' && !drag) return
+    if (gameLayer.contains(e.target as Node)) return
     if (card.contains(e.target as Node)) {
       // Over the card: keep its hover alive so the `i` button can be pressed.
       cancelGrace()
@@ -575,6 +637,11 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (wasDrag) return
     const p = localPoint(e)
     const i = pickAt(p.x, p.y, e.pointerType)
+    if (game) {
+      // While playing, a click or tap on a dot is a guess; nothing opens.
+      if (i >= 0 && i !== lookHidden) game.guess(items[i].id, false)
+      return
+    }
     if (i < 0) {
       if (armed >= 0 || hoverSource === 'tap') {
         armed = -1
@@ -619,6 +686,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   // ---------- keyboard list ----------
   function onListFocus(e: FocusEvent): void {
+    if (game) return
     const i = Number((e.target as HTMLElement).dataset.index)
     if (Number.isInteger(i)) setHover(i, 'focus')
   }
@@ -626,6 +694,20 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (hoverSource === 'focus') setHover(-1, 'focus')
   }
   function onListClick(e: MouseEvent): void {
+    const t = e.target as Element
+    if (t.closest('.fig1__list-play')) {
+      void startGame()
+      return
+    }
+    if (game) {
+      // While playing, every entry is a guess and project links don't open.
+      const entry = t.closest<HTMLElement>('[data-index]')
+      const gi = Number(entry?.dataset.index)
+      if (!entry || !Number.isInteger(gi)) return
+      e.preventDefault()
+      game.guess(items[gi].id, true)
+      return
+    }
     // Project links open by themselves; only the buttons need handling.
     const b = (e.target as Element).closest<HTMLButtonElement>('.fig1__list-button')
     const i = Number(b?.dataset.index)
@@ -637,7 +719,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     width = plot.clientWidth || 1
     height = plot.clientHeight || 1
     view.resize(width, height)
-    const r = searchRow.getBoundingClientRect()
+    const box = look ? gameLayer.querySelector('.nn-card:not([hidden])') : searchRow
+    const r = box ? box.getBoundingClientRect() : new DOMRect()
     const pr = plot.getBoundingClientRect()
     reserved = { x: r.left - pr.left, y: r.top - pr.top, w: r.width, h: r.height }
     markDirty()
@@ -685,7 +768,105 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   measure()
   applyState()
 
+  // ---------- Nearest Neighbour (src/games/nn, loaded on demand) ----------
+  function setLook(l: GameLook): void {
+    look = l
+    lookPick = l.pick ? indexOf(l.pick) : -1
+    lookBest = l.best ? indexOf(l.best) : -1
+    lookHidden = l.hidden ? indexOf(l.hidden) : -1
+    buttons.forEach((b, i) => {
+      const li = b.closest('li')
+      if (li) li.hidden = i === lookHidden
+    })
+    gameLine.classList.toggle('is-animated', !reduced && l.phase === 'reveal')
+    applyState()
+    measure()
+  }
+
+  function labelList(playing: boolean): void {
+    items.forEach((it, i) => {
+      const b = buttons[i]
+      const a = links[i]
+      if (playing) {
+        b.setAttribute('aria-label', `Guess ${it.title}`)
+        a?.setAttribute('aria-label', `Guess ${it.title}`)
+      } else {
+        if (a) b.setAttribute('aria-label', `${it.title} details`)
+        else b.removeAttribute('aria-label')
+        a?.removeAttribute('aria-label')
+        b.closest('li')?.removeAttribute('hidden')
+      }
+    })
+    playButton.hidden = playing
+  }
+
+  function onGameKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && game) {
+      e.preventDefault()
+      exitGame()
+    }
+  }
+
+  async function startGame(): Promise<void> {
+    if (game || gameLoading || disposed) return
+    gameLoading = true
+    status.textContent = 'Loading Nearest Neighbour…'
+    let mod: typeof import('../games/nn/game')
+    try {
+      mod = await import('../games/nn/game')
+    } catch {
+      gameLoading = false
+      status.textContent = 'The game could not load. Try again in a moment.'
+      return
+    }
+    gameLoading = false
+    if (disposed || game) return
+    panel.close()
+    armed = -1
+    cancelGrace()
+    input.value = ''
+    runSearch('')
+    hovered = -1
+    root.classList.remove('is-pointing')
+    root.classList.add('is-playing')
+    labelList(true)
+    document.addEventListener('keydown', onGameKey)
+    game = mod.startNearestNeighbour({
+      items,
+      layer: gameLayer,
+      announce: (text) => {
+        status.textContent = text
+      },
+      setLook,
+      exit: exitGame,
+      seed: Math.floor(Math.random() * 2 ** 32),
+    })
+    game.focus()
+  }
+
+  function exitGame(): void {
+    if (!game) return
+    const hadFocus = root.contains(document.activeElement)
+    game.dispose()
+    game = null
+    look = null
+    lookPick = lookBest = lookHidden = -1
+    document.removeEventListener('keydown', onGameKey)
+    root.classList.remove('is-playing')
+    gameLine.classList.remove('is-shown', 'is-animated')
+    labelList(false)
+    input.value = ''
+    hovered = -1
+    runSearch('')
+    target.yaw = 0
+    target.pitch = 0
+    measure()
+    status.textContent = 'Left Nearest Neighbour.'
+    if (hadFocus) input.focus({ preventScroll: true })
+  }
+
   function focusItem(id: string): void {
+    exitGame()
     const i = indexOf(id)
     if (i < 0) return
     setHover(i, 'api')
@@ -695,6 +876,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   return {
     search(q: string): string[] {
+      exitGame()
       input.value = q
       return runSearch(q)
     },
@@ -706,6 +888,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     dispose(): void {
       if (disposed) return
       disposed = true
+      game?.dispose()
+      game = null
+      document.removeEventListener('keydown', onGameKey)
       cancelAnimationFrame(raf)
       raf = 0
       window.clearTimeout(idleTimer)
