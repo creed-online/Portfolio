@@ -298,7 +298,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       if (lab.textContent !== text) lab.textContent = text
       lab.classList.toggle('is-hot', hot)
       lab.classList.toggle('is-pick', pick)
-      lab.classList.toggle('is-hover', i === hovered)
+      lab.classList.toggle('is-hover', i === hovered && !revealing)
       lab.classList.toggle('is-dim', styles.alpha[i] < 1 && !pick)
       L.forced[i] = hot || pick || i === hovered ? 1 : 0
       L.r[i] = styles.size[i] / 2

@@ -63,7 +63,9 @@ export function startNearestNeighbour(host: NNHost): NNController {
   const ask = el('p', 'nn-card__ask', 'click the dot closest to this, in meaning')
   const quit = button('nn-card__exit', 'esc · exit')
   quit.setAttribute('aria-label', 'Exit Nearest Neighbour')
-  card.append(head, quote, ask, quit)
+  const foot = el('div', 'nn-card__foot')
+  foot.append(ask, quit)
+  card.append(head, quote, foot)
 
   const result = el('div', 'nn-result')
   result.hidden = true
@@ -107,9 +109,9 @@ export function startNearestNeighbour(host: NNHost): NNController {
 
   function renderEnd(): void {
     const total = game.total
-    const label = el('p', 'nn-end__label', `Nearest Neighbour · ${game.rounds.length} rounds`)
+    const label = el('p', 'nn-end__label', `Nearest Neighbour · ${game.rounds.length} rounds · your cos ÷ best, summed`)
     const big = el('p', 'nn-end__total')
-    big.append(fmt(total), el('span', 'nn-end__of', ` / ${game.rounds.length}`))
+    big.append(fmt(total), el('span', 'nn-end__of', ` / ${game.rounds.length}`))
     const line = el('p', 'nn-end__line', endLine(total))
     const chips = el('ol', 'nn-end__chips')
     chips.setAttribute('aria-label', 'Round scores')
@@ -118,7 +120,7 @@ export function startNearestNeighbour(host: NNHost): NNController {
       li.title = `${r.verdict} · best was ${fmt(r.best.score)}`
       chips.append(li)
     }
-    const foot = el('div', 'nn-end__foot')
+    const endFoot = el('div', 'nn-end__foot')
     const note = el('p', 'nn-end__note', 'scores are real cosine similarity · MiniLM-384')
     const again = button('nn-chip', '↻ again')
     again.dataset.action = 'again'
@@ -126,9 +128,9 @@ export function startNearestNeighbour(host: NNHost): NNController {
     exit.dataset.action = 'exit'
     const actions = el('span', 'nn-end__actions')
     actions.append(again, exit)
-    foot.append(note, actions)
+    endFoot.append(note, actions)
     result.className = 'nn-result nn-result--end'
-    result.replaceChildren(label, big, line, chips, foot)
+    result.replaceChildren(label, big, line, chips, endFoot)
     result.hidden = false
   }
 

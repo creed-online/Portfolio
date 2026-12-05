@@ -61,10 +61,16 @@
   color: var(--fig-muted-2);
 }
 
+.nn-card__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
 .nn-card__exit {
-  position: absolute;
-  right: -1.5px;
-  bottom: -26px;
+  flex: none;
+  margin-left: auto;
   padding: 3px 6px;
   border: 1.5px solid var(--fig-ink);
   background: var(--fig-paper);
