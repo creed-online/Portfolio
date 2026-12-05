@@ -36,15 +36,15 @@ Synced with [prd.md](prd.md) on 2026-12-05. Speed-first: Claude builds, the owne
 - [x] `docs/design.md`: palette, fonts, HUD style, layout, motion rules
 
 ## 🔨 D. Latent space, transition, search, sections, deploy (Scenes C–E)
-- [ ] Name → latent transition (`uProgress2`, 30–45% scroll); other particles fade to stars
-- [ ] Explorer: orbit/zoom/pan, cluster colours + labels, HUD `dims: 384 → 3 · method: UMAP`
-- [ ] Hover label + click → project panel; tap on mobile
-- [ ] Keyword search → highlight + fly the camera **+ ranking tests**
-- [ ] About + terminal-style contact; the cloud settles into the background
-- [ ] Bloom post-processing
-- [ ] `prefers-reduced-motion` and no-WebGL fallbacks
-- [ ] SEO meta/OG tags; real text in the DOM; keyboard reachable
-- [ ] `vite.config.ts` `base: '/Portfolio/'`; GitHub Actions: test → build → deploy
+- [x] Name → latent transition (`uProgress2`, 30–45% scroll); other particles fade to stars
+- [x] Explorer: orbit/zoom/pan, cluster colours + labels, HUD `dims: 384 → 3 · method: UMAP`
+- [x] Hover label + click → project panel; tap on mobile
+- [x] Keyword search → highlight + fly the camera **+ ranking tests**
+- [x] About + terminal-style contact; the cloud settles into the background
+- [x] Bloom post-processing
+- [x] `prefers-reduced-motion` and no-WebGL fallbacks
+- [x] SEO meta/OG tags; real text in the DOM; keyboard reachable
+- [x] `vite.config.ts` `base: '/Portfolio/'`; GitHub Actions: test → build → deploy
 
 ## 🔍 E. Review & ship
 - [ ] Code review passes
