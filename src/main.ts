@@ -7,6 +7,7 @@ import './style.css'
 import { CONTACT, DATA_URL, PORTRAIT_FALLBACK } from './config'
 import { loadEmbeddedData, type EmbeddedData } from './data/projects'
 import { contactLinks, renderContact } from './ui/contact'
+import { initDenoiseHook } from './games/denoise/hook'
 import type { FigureHandle } from './figure'
 import { figLetter, mountWorkPreview, type PreviewEntry } from './ui/preview'
 import { buildWorkRows, latentCaption, renderLatentIndex, renderWorkRows } from './ui/work'
@@ -137,6 +138,7 @@ function wireSearchShortcut(): void {
 function boot(): void {
   initPortraitFallback()
   wireSearchShortcut()
+  initDenoiseHook() // "Denoise me": click the hero name (the game itself loads on demand)
   watchLatent()
   mountPortraitLazy().catch((err: unknown) => console.error(err))
   const infotree = document.querySelector<HTMLElement>('[data-infotree]')
