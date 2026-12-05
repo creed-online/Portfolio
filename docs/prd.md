@@ -188,7 +188,7 @@ Each code change comes with tests, and they must pass before the work counts as 
 | 2 | Vanilla three.js vs R3F | Vanilla three.js |
 | 3 | TypeScript or JS | TypeScript |
 | 4 | Projects list | ⏳ Placeholders for now; owner fills `public/data/projects.json` |
-| 5 | Domain | `creed-online.github.io/Portfolio/` for now (Vite `base: '/Portfolio/'`) |
+| 5 | Domain | `varunkumarsaxena.tech/` for now (Vite `base: '/Portfolio/'`) |
 | 6 | Palette and font | Editorial + Infrared, from `docs/design.md` |
 | 7 | Embedding library | fastembed (lighter than sentence-transformers) |
 | 8 | Direction | Editorial rebuild replaces the dark particle scroll experience (approved 2026-12-05) |
