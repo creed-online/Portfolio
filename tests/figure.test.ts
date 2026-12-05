@@ -55,9 +55,9 @@ describe('nearest neighbours', () => {
   })
 
   it('finds sensible neighbours in the committed data', () => {
-    const nn = nearestNeighbours(data.items, 'rag-assistant', 3)
+    const nn = nearestNeighbours(data.items, 'rag', 3)
     expect(nn).toHaveLength(3)
-    expect(nn.map((r) => r.id)).not.toContain('rag-assistant')
+    expect(nn.map((r) => r.id)).not.toContain('rag')
     for (const r of nn) expect(r.score).toBeLessThanOrEqual(1)
   })
 })
@@ -296,17 +296,17 @@ describe('point styles', () => {
 describe('search integration', () => {
   it('picks the best match id from the keyword ranking', () => {
     const s = searchState('rag', data.items)
-    expect(s.best).toBe('rag-assistant')
-    expect(s.ranked[0]).toBe('rag-assistant')
-    expect(s.matches?.has('rag-assistant')).toBe(true)
+    expect(s.best).toBe('rag')
+    expect(s.ranked[0]).toBe('rag')
+    expect(s.matches?.has('rag')).toBe(true)
   })
 
   it('finds agent work for "agent"', () => {
     const s = searchState('agent', data.items)
     expect(s.best).not.toBeNull()
-    expect(s.ranked).toContain('support-agent')
+    expect(s.ranked).toContain('spok1')
     const best = data.items.find((it) => it.id === s.best)!
-    expect(best.cluster).toBe(data.clusters.find((c) => c.name === 'LLM & Agents')!.id)
+    expect(best.cluster).toBe(data.clusters.find((c) => c.name === 'Agents & Automation')!.id)
   })
 
   it('treats a blank query as no search and an unmatched one as all-dim', () => {

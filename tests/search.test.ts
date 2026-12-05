@@ -67,8 +67,8 @@ describe('rankProjects', () => {
 
   it('finds the right projects in the committed data', () => {
     const data = JSON.parse(rawText) as { items: Searchable[] }
-    expect(rankProjects('rag', data.items)[0].id).toBe('rag-assistant')
+    expect(rankProjects('rag', data.items)[0].id).toBe('rag')
     expect(rankProjects('docker', data.items)[0].id).toBe('docker')
-    expect(rankProjects('kubernetes', data.items).map((r) => r.id)).toContain('k8s-platform')
+    expect(rankProjects('azure', data.items).map((r) => r.id)).toContain('argoes')
   })
 })
