@@ -11,12 +11,13 @@ export interface ContactInfo {
 /**
  * Footer contact links (rendered by src/ui/contact.ts).
  * Mirror the email and LinkedIn URL in the footer of index.html and links/index.html (what visitors without JS see).
- * TODO(owner): to add a CV, put it at public/cv.pdf and add `cv: 'cv.pdf'` here.
+ * `cv` is a path under public/ (resolved against the site base) or a full URL.
  */
 export const CONTACT: ContactInfo = {
   email: 'varunkumarsaxena26@gmail.com',
   github: 'https://github.com/creed-online',
   linkedin: 'https://www.linkedin.com/in/varun-kumar-saxena-67a46b311/',
+  cv: 'Resume.pdf',
 }
 
 /** Static portrait shown until (or instead of) the portrait module, relative to the site base. */

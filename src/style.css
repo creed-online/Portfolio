@@ -170,6 +170,11 @@ a:hover {
   letter-spacing: -0.035em;
 }
 .hero__hot {
+  /* inline-block so the highlight matches the tight line box instead of the font's tall
+     content area (Instrument Serif's ascent/descent made the inline background oversized). */
+  display: inline-block;
+  line-height: 0.86;
+  margin: 0.02em 0;
   background: var(--infrared);
   padding: 0 0.12em;
   -webkit-box-decoration-break: clone;
