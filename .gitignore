@@ -35,3 +35,6 @@ __pycache__/
 
 # Full-size source photo lives here; never commit
 .design-canvas/
+
+# Raw preview captures (scripts/previews.py --capture)
+scripts/.previews-raw/
