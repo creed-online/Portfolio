@@ -5,7 +5,7 @@
 import { hostOf, nextPaper, primaryLink, readingMinutes, secondaryLink } from './logic.ts'
 import type { Paper } from './types.ts'
 
-export const SITE_URL = 'https://creed-online.github.io/Portfolio/'
+export const SITE_URL = 'https://varunkumarsaxena.tech/'
 export const OG_IMAGE = `${SITE_URL}og-image.png`
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }

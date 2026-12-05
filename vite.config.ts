@@ -10,9 +10,9 @@ const PAPER_IDS = readdirSync(new URL('./work/', import.meta.url), { withFileTyp
   .map((d) => d.name)
 
 // https://vite.dev/config/
-export default defineConfig(({ command, isPreview }) => ({
-  // GitHub Pages serves the site from /Portfolio/ (build + preview); dev and tests stay at /.
-  base: command === 'build' || isPreview ? '/Portfolio/' : '/',
+export default defineConfig(() => ({
+  // Served from the root of https://varunkumarsaxena.tech (Azure Static Web Apps).
+  base: '/',
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',
