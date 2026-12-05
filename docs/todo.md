@@ -1,62 +1,34 @@
-# TODO: Build Checklist
+# TODO
 
-Synced with [prd.md](prd.md) on 2026-12-05. Speed-first: Claude builds, the owner reviews.
+Synced with [prd.md](prd.md). Editorial rebuild, current state.
 
----
+## Done
+- [x] Vite 8 + TypeScript project, pnpm; Vitest; GitHub Actions (tests, pytest, build, deploy to Pages)
+- [x] Embedding pipeline: `scripts/embed.py`, 14 placeholder items, embedded JSON committed, schema validator and tests
+- [x] Design: approved mockup in `docs/design-reference/`, `docs/design.md` rewritten
+- [x] Shell: masthead, hero name, scale, abstract, work index, about, footer, SEO and OG tags
+- [x] Portrait (Fig. 0): infrared halftone dots, denoise animation, hover lens, no-WebGL and reduced-motion fallbacks
+- [x] Fig. 1: paper-and-ink scatter, hover card, project panel, keyword search, SVG fallback
+- [x] Portrait and Fig. 1 lazy-loaded (dynamic import); work rows scroll to Fig. 1 and highlight the project
+- [x] Legacy dark particle experience removed, with `gsap` and `lenis`
+- [x] Pillow added to CI test deps so the halftone tests run
+- [x] Checked the built site under `/Portfolio/` in headless Chrome: no 404s, no console errors
 
-## ✅ Done
-- [x] Vite 8 + TypeScript project, pnpm
-- [x] Git repo, pushed to `creed-online/Portfolio` (`main`)
-- [x] `.gitignore` covers Python venv, caches, `.env`
-- [x] Vitest installed (`pnpm test`, `pnpm test:watch`)
-- [x] Folder structure from PRD §6
-- [x] Template demo removed
-- [x] Dependencies installed: `three`, `@types/three`, `gsap`, `lenis`
-
-## 🔨 A. Hero engine (Scenes A + B)
-- [x] `clamp`, seeded RNG, `scrollToProgress` in `src/utils/` **+ tests**
-- [x] `src/core/`: renderer, camera, resize, DPR cap 2, HMR dispose; full-screen canvas behind HTML
-- [x] One `Points` system with `aNoise` / `aName` / `aLatent` attributes; 20k desktop / 5k mobile
-- [x] Custom GLSL: soft glowing points, additive blending
-- [x] "Varun Kumar Saxena" sampled into points **+ tests** (count, bounds)
-- [x] `uProgress1` morph: per-particle delay + curl noise swirl
-- [x] Lenis + ScrollTrigger: 0–30% scroll → denoise; scrolling up re-noises
-- [x] HUD `t = 1000…0 · seed N`, "scroll to denoise ↓" hint, "new seed" button
-- [x] Subtitle *AI Full-Stack Engineer* fades in at `t = 0`
-
-## 🔨 B. Embedding pipeline
-- [x] `public/data/projects.json`: 14 placeholder items (PRD §6 model)
-- [x] `scripts/embed.py` (fastembed → UMAP 3D → k-means → `projects.embedded.json`)
-- [x] Python test for output shape
-- [x] TS schema validator for project data **+ tests**
-- [x] Generated JSON committed (the site never needs Python at build time)
-
-## 🎨 C. Design brief
-- [x] Research 6–8 top WebGL / AI-engineer portfolios
-- [x] `docs/design.md`: palette, fonts, HUD style, layout, motion rules
-
-## 🔨 D. Latent space, transition, search, sections, deploy (Scenes C–E)
-- [x] Name → latent transition (`uProgress2`, 30–45% scroll); other particles fade to stars
-- [x] Explorer: orbit/zoom/pan, cluster colours + labels, HUD `dims: 384 → 3 · method: UMAP`
-- [x] Hover label + click → project panel; tap on mobile
-- [x] Keyword search → highlight + fly the camera **+ ranking tests**
-- [x] About + terminal-style contact; the cloud settles into the background
-- [x] Bloom post-processing
-- [x] `prefers-reduced-motion` and no-WebGL fallbacks
-- [x] SEO meta/OG tags; real text in the DOM; keyboard reachable
-- [x] `vite.config.ts` `base: '/Portfolio/'`; GitHub Actions: test → build → deploy
-
-## 🔍 E. Review & ship
+## Review and ship
 - [ ] Code review passes
-- [ ] PRD §7 targets checked (fps, bundle < 300 KB gz, browsers)
+- [ ] Check bundle and speed targets from PRD §7 on a real device
 - [ ] Draft PR opened; owner merges; enable GitHub Pages
 
-## 👤 Owner to-do
+## Owner to-do
+- [ ] Fill `[CITY]` in the masthead (`index.html`)
+- [ ] Fill the `[N]` numbers in Results (`index.html`)
+- [ ] Rewrite the About text and the abstract pitch (marked `[EDIT]` in `index.html`)
+- [ ] Set your real email and LinkedIn in `CONTACT` in `src/config.ts`, and the same two in the footer of `index.html` (what visitors without JavaScript see)
 - [ ] Replace the placeholder projects in `public/data/projects.json`, then re-run `scripts/embed.py`
-- [ ] Bio, links and email for the About/Contact section
+- [ ] Add `public/og-image.png` (1200x630), then uncomment the og:image and twitter:image tags in `index.html`
+- [ ] Add `public/cv.pdf` and set `cv: 'cv.pdf'` in `CONTACT`
 
 ## Later (v1.1 / v2)
 - [ ] Semantic search in the browser (`@huggingface/transformers`, needs approval)
 - [ ] "Ask my portfolio" LLM terminal
-- [ ] Audio-reactive particles
-- [ ] WebGPU / TSL version
+- [ ] Blog posts as extra points in Fig. 1

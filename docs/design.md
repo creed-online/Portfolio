@@ -1,165 +1,75 @@
-# Design brief: Denoise portfolio
+# Design brief: Editorial + Infrared
 
-Concept: a diffusion model's denoising run, shown as a lab instrument. Noise → name → latent space → explorable map.
+Approved mockup: `docs/design-reference/b4-editorial-infrared.dc.html` (see the README next to it). The site matches it. The page looks like a printed paper: warm stock, black ink, one hot red used sparingly. The work is shown as a figure in that paper.
 
 ## 1. Principles
-1. **The particles are the design.** HTML is thin, flat and mostly transparent. No card walls.
-2. **Everything on screen is a readout:** monospace, lowercase, numeric, honest. HUD values reflect real state (`t` follows scroll progress).
-3. **One accent colour**, used only for "live" things: the `t` counter, the caret, focus rings, the active selection.
-4. **Colour carries meaning:** grey = noise, warm white = signal, hue = cluster. Never decorative.
-5. **Restraint.** Lots of black. One idea per scene. Text appears only when its scene is in view.
-6. **Copy is plain and specific** ("Built an agent that triages 400 support tickets a day"), never "passionate", "cutting-edge" or "seamless".
-7. **Motion is physical** (easing, inertia) and always driven by scroll or pointer. Nothing loops just for decoration.
+1. **Paper and ink first.** Most of the page is paper and ink. Infrared is the exception.
+2. **Plain copy.** Say what was built and what it did. No "passionate", "cutting-edge" or "seamless".
+3. **Every label is real.** Numbers in the mono labels (dot count, `t`, Fig. numbers) reflect actual state.
+4. **Content works without WebGL.** The portrait and Fig. 1 are enhancements over HTML that already says everything.
+5. **Motion explains.** Dots fly in because the portrait is "denoised". Nothing loops just to decorate.
 
-## 2. Palette
-```css
-:root {
-  --bg:        #050607;  /* canvas clear colour */
-  --surface:   #0C0E11;  /* panels, solid at 92% opacity, no blur */
-  --line:      rgba(231,236,239,.14); /* 1px borders */
-  --line-hi:   rgba(231,236,239,.32);
-  --text:      #E7ECEF;  /* primary */
-  --text-2:    #9AA4AD;  /* secondary */
-  --text-3:    #66707A;  /* muted HUD labels, mono labels only (verify contrast) */
-  --accent:    #FF5A36;  /* vermillion: t counter, caret, focus, selected */
+## 2. Tokens (`src/style.css`)
+| Token | Value | Use |
+|---|---|---|
+| `--paper` | `#EFECE6` | page background |
+| `--ink` | `#121212` | text, rules, borders |
+| `--infrared` | `#FF2E4D` | accent (see section 4) |
+| `--rule` | `#D9D4CA` | hairlines, grid lines |
+| `--muted` | `#3A3833` | secondary text (10.6:1 on paper) |
+| `--muted-2` | `#6B675F` | tertiary text and hints (4.8:1 on paper) |
+| `--row-hover` | `#E6E2DA` | work row hover |
+| `--page-max` | `1440px` | page width |
+| `--gutter` | `clamp(20px, 4vw, 64px)` | side padding |
 
-  --p-noise:   #6B7580;  /* noise state, additive, alpha .5 */
-  --p-name:    #F4EFE4;  /* name state, warm white, alpha .9 */
-  --p-star:    #8FA3BA;  /* stars, alpha .25-.5 */
+Borders are 1.5px ink (frames, tags) or 1px (rules). The figure axes are 2px.
 
-  --c-llm:     #56B4E9;  /* LLM & Agents (sky) */
-  --c-full:    #F0E442;  /* Full Stack (yellow) */
-  --c-data:    #3DDC97;  /* Data & ML (green) */
-  --c-infra:   #CC79A7;  /* Infra (mauve) */
-}
-```
-- **Cluster colours** come from the Okabe-Ito colour-blind-safe palette, lightened for near-black. Every cluster also gets a **shape cue** in the legend and hover label (circle, square, diamond, triangle), so the meaning never depends on hue alone.
-- **The accent is never used for a cluster**, so "selected" can't be confused with "cluster".
-- **Additive blending:** point alpha 0.35–0.8. Tone-map in the shader (`1 - exp(-c)`) so dense overlap doesn't blow out to pure white.
-- **No gradients in the UI.** The only glow comes from the particles, plus one faint edge vignette (`rgba(0,0,0,.4)`).
+## 3. Type
+- **Instrument Serif** (display): the hero name `clamp(64px, 10vw, 152px)`, section titles `clamp(52px, 6.5vw, 104px)`, footer title, abstract lead. Italic for the one emphasised word.
+- **Inter Variable** (body): paragraphs and long text, 15 to 17px.
+- **IBM Plex Mono** (labels): masthead, tags, captions, axis labels. 11px, uppercase, letter-spacing about 0.06em.
+- Fonts are bundled with `@fontsource` packages, so there are no third-party font requests.
 
-## 3. Typography
-- **Display / sans:** Space Grotesk 400/500/700. Used for headings, body and the subtitle.
-- **Mono:** JetBrains Mono 400/500. Used for the HUD, labels, the terminal and search.
-- Self-host both fonts with `font-display: swap`, and preload only the weights in use. HUD numbers use `font-variant-numeric: tabular-nums` so the counter doesn't jitter.
-- **Canvas name sampling:**
-  - Text: "VARUN KUMAR" / "SAXENA" in Space Grotesk 700, uppercase, line-height 1.05.
-  - Call `await document.fonts.load('700 200px "Space Grotesk"')` before sampling.
-  - Sample pixels with alpha > 128.
+## 4. Where infrared is used (and only there)
+- The hero's italic "Kumar" highlight block and the full stop after "Saxena".
+- The `noise -> signal` tag on the scale and the "open to roles" badge dot and border.
+- The portrait's halftone dots.
+- Fig. 1: the best search match, and the project dot you hover. Nothing else in the figure is red.
+- The footer's "welcome." and focus outlines.
 
-| Role | Font | Size | Notes |
-|---|---|---|---|
-| Name (canvas) | Space Grotesk 700 | ≤ 80% of viewport width (88% on mobile) | particles, not DOM |
-| Subtitle | Space Grotesk 400 | `clamp(1rem, .6rem + 1.4vw, 1.75rem)` | tracking .28em, uppercase |
-| Section h2 | Space Grotesk 500 | `clamp(1.75rem, 1rem + 3vw, 3.5rem)` | lh 1.05, tracking -.02em |
-| Body | Space Grotesk 400 | `clamp(1rem, .95rem + .25vw, 1.125rem)` | lh 1.6, max 62ch, `--text-2` |
-| HUD / labels | JetBrains Mono 400 | `clamp(.6875rem, .65rem + .15vw, .8125rem)` | tracking .08em, lowercase, `--text-3` |
-| Terminal | JetBrains Mono 400 | `clamp(.875rem, .8rem + .3vw, 1rem)` | lh 1.7 |
+Never use it for body text, links in running copy, or cluster colours. Clusters in Fig. 1 are told apart by label and position, not hue.
 
-## 4. HUD & UI components
-General: radius 0 on the HUD and buttons, 2px on panels. 1px borders. No box-shadows and no `backdrop-filter`.
-
-### HUD
-- Fixed in the corners, inset 28px on desktop and `max(16px, env(safe-area-inset-*))` on mobile.
-- **Top-left:** `t = 1000 · seed 42`. Labels in `--text-3`. The number is `--accent` while t > 0 and `--text-2` at 0.
-- **Top-right:** scene index `01 / 05`. In scene D only, `dims: 384 → 3 · method: UMAP` fades in.
-- **Bottom-left:** the `new seed` button.
-- **Bottom-right:** the hint `scroll to denoise ↓`. Its arrow nudges 4px on a 1.6s loop and it hides once t < 900.
-- Labels at opacity .7, values at 1. `pointer-events: none` except on buttons.
-
-### Buttons
-- Mono 12px, uppercase, tracking .12em, padding 10px 14px, 1px `--line` border, transparent background.
-- **Hover:** border becomes `--line-hi`, and a 2px `--accent` underline slides in (150ms).
-- **Focus-visible:** `outline: 1px solid var(--accent); outline-offset: 3px`.
-- **Active:** `translateY(1px)`.
-- Touch targets at least 44px.
-
-### Hover label (scene D)
-- Follows the pointer with an 8px offset and lerp .2.
-- Mono 12px on `--surface`, 1px border in the cluster colour at 60%, padding 4px 8px.
-- Content: cluster glyph, then name, then cluster name in `--text-3`.
-- The hovered point scales 2× and brightens; nearby points dim to 40%.
-
-### Project panel
-- Docked right at 420px wide. On mobile it becomes a bottom sheet, max-height 85dvh.
-- `--surface` background, 1px `--line` left border, padding 28px.
-- Content: cluster tag (mono, in the cluster colour), title (Space Grotesk 500, 1.75rem), a one-sentence outcome, the stack as a mono list with `/` separators (no pills), then links.
-- Opens with a 450ms slide + fade and closes with Esc or the close button.
-- `role="dialog"`. Focus moves into the panel and returns to the point on close.
-- The camera offsets by the panel width so the selected point stays visible.
-
-### Search bar
-- Top centre in scene D. Mono 13px with a `>` prefix in `--accent`.
-- Underline only (1px `--line`), width `min(420px, 80vw)`.
-- Placeholder: `search N vectors…`.
-- **Behaviour:**
-  - Typing dims non-matches to 8% and brightens matches.
-  - Enter flies the camera to the best match.
-  - `/` focuses the input.
-  - A visually hidden results list with `aria-live="polite"`.
-
-### Terminal contact
-- `--surface` background, 1px `--line` border, radius 2px.
-- Header strip: three 6px square dots in `--text-3` (not red/yellow/green) and the title `contact`.
-- Commands: `> contact --email`, `--github`, `--linkedin`, `--cv`. Each output is a real link.
-- Caret: a 0.6em block in `--accent`, blinking with `1s steps(2)`.
-- The typing animation runs once, the first time the terminal enters view (~40ms per character). The final state is real, selectable text.
-
-## 5. Layout
-- **Scroll lengths:** A/B about 300vh, C about 150vh, D about 200vh, E 100vh or more. No scroll-snap.
-- **Desktop:** 12-column grid, max width 1280px, side margins `clamp(20px, 4vw, 64px)`. About text in columns 1–6, terminal in 7–12.
-- **Name layout:** 2 lines. Consider 3 lines (VARUN / KUMAR / SAXENA) below 480px wide.
-- **Safe areas:** use `env(safe-area-inset-*)` for the HUD and panel, and `dvh` instead of `vh`.
-- **Mobile (< 768px):**
-  - The HUD collapses to two rows and the `dims` readout is hidden.
-  - The panel becomes a bottom sheet and search goes full width.
-  - Tap replaces hover: the first tap shows the label, the second opens the panel.
-  - Use `touch-action: pan-y` outside scene D so the page still scrolls.
-- **Layers:** canvas `position: fixed; inset: 0; z-index: 0`, content at `z-index: 1`.
+## 5. Components (top to bottom)
+- **Masthead.** Mono row (`Vol. 01 - Portfolio`, name, role, `[CITY], India - 2026`), a hairline, then the section nav, closed by a 2px ink rule.
+- **Hero name.** `Varun Kumar Saxena.` as a static `h1`. An SVG noise layer grains the left side and fades to clean type. It is decoration and is `aria-hidden`.
+- **Portrait with lens.** `Fig. 0`, 341:519, 1.5px ink frame. Infrared halftone dots (about 2,900) fly in from 3D noise, assemble into the photo, then cross-fade to the crisp halftone. Hovering shows a circular "denoise lens" with the original photo; tap or Enter pins it. The caption reports the dot count and `t`, and has a "Re-run denoise" button. On mobile the portrait sits under the name.
+- **Scale.** `t = 1000 ... t = 0` with a tick row, the `noise -> signal` tag and a line. Decorative, so `aria-hidden` with one label for the whole thing.
+- **Abstract.** Three columns: Abstract (one-sentence pitch), Methods (stack), Results (numbers and the availability badge).
+- **Fig. 1, "The work, embedded."** A paper-and-ink scatter of 14 projects, skills and tools (MiniLM 384-d, UMAP to 2D, shown on a slowly turning 3D plane). One set of grid, axes and `UMAP-1 / UMAP-2` labels, all drawn by the figure; the labels sit outside the plot, so the page gutter and the caption margin leave room. Drag to turn, hover for a card, click for the project panel (a 420px sheet on desktop, a bottom sheet on mobile). A search row filters by keyword; `/` focuses it when the figure is on screen. Cluster names are placed at the cluster centres.
+- **Work index.** A numbered list: No., project, nearest neighbour (by embedding), cluster, year. Clicking a row scrolls to Fig. 1 and highlights that project. On mobile the header row is hidden and each row stacks.
+- **About.** Lead sentence and two short paragraphs. The owner's own words go here.
+- **Footer.** "Correspondence welcome." with email, GitHub, LinkedIn and (when set) CV links, filled from `CONTACT` in `src/config.ts`.
 
 ## 6. Motion
-- **GSAP easings:**
-  - Scroll-linked animation: `none` with `scrub: 0.6`.
-  - UI open: `power2.out`. UI close: `power2.in`.
-  - Scene cross-fades: `power3.inOut`. Camera fly-to: `expo.out`.
-- **Durations:** hover 150ms · label 120ms · panel 450ms in / 300ms out · text reveals 600–800ms with a 40ms stagger · camera fly-to 1.4s · subtitle 900ms with a 6px upward drift.
-- **Denoise:**
-  - Uses per-particle delay, so the name resolves unevenly.
-  - Curl-noise jitter falls to nearly 0 at t = 0.
-  - At t = 0, a 1.5s settle with a +15% brightness pulse, then stillness (subtle shimmer only).
-- **New seed:** reseeds the noise deterministically, updates the HUD, and re-runs from the current scroll position.
-- **Scene C:**
-  - The name scatters with an outward impulse.
-  - About 300 particles tween to their embedding positions.
-  - The rest fade to star alpha.
-- **Scene D:**
-  - Auto-rotation at 0.02 rad/s, paused while interacting or while the panel is open.
-  - Pointer parallax under 2°.
-- **Reduced motion:**
-  - No auto-rotation, parallax, caret blink, typing effect or Lenis.
-  - Denoise becomes a 300ms cross-fade between states.
-  - Camera moves are instant.
-- **Performance:** halve the particle count if frame time stays above 20ms for 2s.
+- The portrait plays once when it first enters the viewport (about 4 seconds), and again on "Re-run denoise".
+- The lens opens and closes with a short clip-path transition.
+- Fig. 1 turns slowly when idle (sway) and eases toward a focused item. The project panel slides in and out quickly.
+- Smooth scroll to Fig. 1 on a work row click.
+- `prefers-reduced-motion`: the portrait shows the finished halftone at once, the lens has no transition, Fig. 1 does not sway or ease, and smooth scrolling is off.
 
-## 7. Avoid
-- Purple/blue gradient blobs, aurora or mesh gradients
-- Glassmorphism, frosted cards, glowing borders, large radii
-- Bento grids of identical cards, emoji icons, skill-percentage bars, walls of logos
-- Copy like "passionate", "leveraging", "cutting-edge", "seamless", "unlock", "AI-powered"
-- Fake terminals ("Initializing neural network…") or loading bars that don't track real state
-- Gradient text, neon text-shadow, typewriter loops on every line
-- Scroll-jacking that traps the user; native scroll, keyboard and touch must always work
-- Colour-only encoding; body contrast below 4.5:1; text under 11px
-- More than one accent or two typefaces; bloom strong enough to blur the name
-- Any blocking preloader (show the noise immediately)
+## 7. Loading
+First paint is HTML and CSS only. `three` and the portrait and figure modules are loaded with dynamic `import()`: the portrait immediately (it is above the fold), Fig. 1 when `#latent` is within 400px of the viewport. The static halftone image is in the frame from the start (same size, so no layout shift) and is hidden once the canvas is drawing.
 
-## 8. References
-- https://lusion.co: chapter pacing; quiet UI while the 3D carries the story
-- https://bruno-simon.com: honest creative-dev portfolio; plain settings and a quality toggle
-- https://transformer-circuits.pub: sober, precise voice with real numbers
-- https://activetheory.net: dark scenes, small spaced-out type, ambient particle fields
-- https://projector.tensorflow.org: the standard point-cloud UI; search dims non-matches, legend shows dims and method
-- https://distill.pub: one diagram, one idea, labelled axes
-- https://igloo.inc: heavy black with a single hue
+## 8. Accessibility
+- Real HTML for the name, abstract, work index and a visually hidden list of everything in Fig. 1.
+- The portrait frame is a `button` with `aria-pressed` and an `aria-label`; the status line is `aria-live`.
+- Fig. 1 has an `aria-live` search status, a hidden list of buttons so every point is reachable by keyboard, and the panel is a modal dialog: focus moves in, Tab is trapped, Esc closes, focus returns.
+- Contrast: body text 10.6:1 or better, hints 4.8:1. Infrared on paper is only used for large shapes and for text 24px or bigger.
+- Skip link, visible focus outlines (infrared), 44px minimum touch targets for the replay button.
+- Fully usable without JavaScript apart from the figure: `noscript` points to the data.
 
-*Researcher's note: the pages could only be fetched as text, so the visual notes come partly from general knowledge. Contrast ratios and colour-blind safety are estimates and still need checking with a tool.*
+## 9. Fallbacks
+- **No WebGL or context lost:** the portrait shows the crisp halftone image; Fig. 1 draws a static SVG scatter with the same labels, search, hover card and panel.
+- **Reduced motion:** see section 6.
+- **Portrait image missing:** the empty framed box stays; no broken-image icon.
+- **Data fails to load:** the work index shows one line saying so.
