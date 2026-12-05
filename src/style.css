@@ -276,6 +276,8 @@ a:hover {
 .scale.is-live .scale__track {
   cursor: pointer;
   touch-action: pan-y; /* horizontal drags scrub, vertical drags still scroll the page */
+  user-select: none;
+  -webkit-user-select: none;
 }
 .scale.is-live .scale__tag {
   cursor: grab;

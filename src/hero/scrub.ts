@@ -133,15 +133,19 @@ export function mountScrub(root: HTMLElement, portrait: Portrait): ScrubHandle {
     // (grabbing the chip stops autoplay right away).
     const deferred = e.pointerType === 'touch' && !onThumb
     drag = { id: e.pointerId, offset, deferred, moved: false }
-    e.preventDefault() // no text selection
     try {
       track.setPointerCapture(e.pointerId)
     } catch {
       // not capturable (synthetic pointer): moves on the track still work
     }
     root.classList.add('is-dragging')
-    thumb.focus({ preventScroll: true })
+    // Pressing the chip focuses it natively; pressing the bare track moves focus to the chip
+    // without a keyboard focus ring (the mousedown below keeps it there).
+    if (!thumb.contains(e.target as Node)) thumb.focus({ preventScroll: true, focusVisible: false })
     if (!deferred) commit(tAt(e.clientX, offset))
+  })
+  on<MouseEvent>(track, 'mousedown', (e) => {
+    if (live && !thumb.contains(e.target as Node)) e.preventDefault() // don't blur the chip
   })
   on<PointerEvent>(track, 'pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return
