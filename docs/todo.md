@@ -11,7 +11,7 @@ Legend: 📘 learn · 🧪 try in `playground/` · 🔨 build in `src/` · ✅ c
 
 ## 📍 Current status
 
-- **Phase 0:** project created and installed; Git, Vitest and folders still to do
+- **Phase 0:** setup done; left for you: `clamp()` challenge, experiments, build look-around, checkpoint
 - **Phase 1:** lessons done; challenges in `playground/01-cube` not started
 - **Waiting on you:** approve `@types/three` (see the dependency tracker below)
 
@@ -41,7 +41,7 @@ Nothing gets installed until it's approved.
 | `vite` 8 | dev | 0 | ✅ installed |
 | `typescript` 7 | dev | 0 | ✅ installed |
 | `@vitejs/devtools*` (3 pkgs) | dev | 0 | ⚠️ added by the Vite template, **not in the PRD**. Keep or remove? |
-| `vitest` | dev | 0 | ⏳ to install |
+| `vitest` 5 | dev | 0 | ✅ installed |
 | `three` | dep | 1 | ⏳ to install |
 | `@types/three` | dev | 1 | ❓ **awaiting approval** (TypeScript types for three.js; add to PRD §5 once approved) |
 | `gsap` | dep | 6 | ⏳ later |
@@ -64,14 +64,14 @@ Nothing gets installed until it's approved.
 - [x] 🔨 Create the Vite + TypeScript project with pnpm (`docs/` kept)
 - [x] 🔨 `pnpm install`
 - [ ] 🧪 Run the 4 `pnpm dev` experiments (CSS HMR, TS full reload, WS messages, TS→JS in the Network tab)
-- [ ] 🔨 `git init`, `git branch -M main`
-- [ ] 🔨 Add `.venv/`, `__pycache__/`, `.env` to `.gitignore`
-- [ ] 🔨 First commit: *"Set up Vite + TypeScript project"*
-- [ ] 🔨 Add `vitest`, plus a `"test": "vitest run"` script
+- [x] 🔨 `git init`, `git branch -M main`
+- [x] 🔨 Add `.venv/`, `__pycache__/`, `.env` to `.gitignore`
+- [x] 🔨 First commit (pushed to GitHub): *"Set up Vite + TypeScript project"*
+- [x] 🔨 Add `vitest` (5.1.2), plus `test` and `test:watch` scripts
 - [ ] 🔨 Mini challenge: `src/utils/math.ts` → `clamp()` **+ 3 tests** in `tests/math.test.ts`
-- [ ] 🔨 Create the folder structure from PRD §6 (with `.gitkeep` files)
-- [ ] 🔨 Add `"playground"` to `tsconfig.json` → `include`, so experiments get type-checked
-- [ ] 🔨 Clean out the template demo (`counter.ts`, `src/assets/`, demo HTML/CSS)
+- [x] 🔨 Create the folder structure from PRD §6 (with `.gitkeep` files)
+- [x] 🔨 Add `"playground"` and `"tests"` to `tsconfig.json` → `include`
+- [x] 🔨 Clean out the template demo (`counter.ts`, `src/assets/`, demo HTML/CSS)
 - [ ] 🧪 `pnpm build` + `pnpm preview`; look inside `dist/`
 - [ ] 🔨 Commit: *"Add vitest, clamp util, and project folder structure"*
 
