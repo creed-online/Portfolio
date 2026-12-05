@@ -196,8 +196,14 @@ a:hover {
   pointer-events: none;
 }
 
-/* t = 1000 ···· [noise → signal] ——— t = 0 */
+/* t = 1000 ···· [noise → signal] ——— t = 0
+   The chip is the thumb of a slider (src/hero/scrub.ts sets --pos, 0 = left / noise,
+   1 = right / signal). Ticks run up to the chip, the solid line from it, so the line itself
+   shows progress. Without JS or WebGL it stays static with the chip in the middle. */
 .scale {
+  --pos: 0.5;
+  --tw: calc(14ch + 26px); /* thumb width: fits "noise → signal" */
+  --gap: 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -205,20 +211,87 @@ a:hover {
   margin: 0;
   font: 400 12px/1.4 var(--font-mono);
 }
+.scale__end {
+  white-space: nowrap;
+}
+.scale__track {
+  position: relative;
+  flex: 1 1 440px;
+  min-width: 0;
+  height: 44px; /* touch target */
+}
+.scale__dots,
+.scale__line {
+  position: absolute;
+  top: 50%;
+}
 .scale__dots {
-  flex: 1 1 200px;
+  left: 0;
+  width: max(0px, calc(var(--pos) * (100% - var(--tw)) - var(--gap)));
   height: 6px;
+  margin-top: -3px;
   background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 9px);
 }
+.scale__line {
+  right: 0;
+  width: max(0px, calc((1 - var(--pos)) * (100% - var(--tw)) - var(--gap)));
+  height: 2px;
+  margin-top: -1px;
+  background: var(--ink);
+}
 .scale__tag {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--pos) * (100% - var(--tw)));
+  width: var(--tw);
+  transform: translateY(-50%);
   padding: 6px 10px;
   background: var(--infrared);
   border: 1.5px solid var(--ink);
+  color: var(--ink); /* ink on infrared: infrared text on paper fails contrast */
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.scale__line {
-  flex: 1 1 200px;
-  height: 2px;
-  background: var(--ink);
+.scale__hint {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--muted-2);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.scale__hint[hidden] {
+  display: none;
+}
+.scale__hint.is-gone {
+  opacity: 0;
+}
+/* Live slider */
+.scale.is-live .scale__track {
+  cursor: pointer;
+  touch-action: pan-y; /* horizontal drags scrub, vertical drags still scroll the page */
+}
+.scale.is-live .scale__tag {
+  cursor: grab;
+}
+.scale.is-dragging .scale__track,
+.scale.is-dragging .scale__tag {
+  cursor: grabbing;
+}
+.scale.is-live .scale__tag:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scale__hint {
+    transition: none;
+  }
 }
 
 /* Abstract / Methods / Results */
@@ -542,6 +615,13 @@ a:hover {
   }
   .scale {
     order: 3;
+    justify-content: space-between;
+    row-gap: 0;
+  }
+  /* End labels on one row, the full-width line under them. */
+  .scale__track {
+    order: 1;
+    flex-basis: 100%;
   }
   .abstract {
     order: 4;
