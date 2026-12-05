@@ -81,6 +81,25 @@
     "kind": "project"
   },
   {
+    "id": "hireturant",
+    "title": "HireTurant",
+    "summary": "A hiring marketplace that puts pre-vetted, verified candidates in front of employers in minutes.",
+    "description": "Every candidate is KYC-verified and takes an AI coding task and screening interview, scored per skill. Employers describe the job in plain words and AI drafts the post. Candidates arrive ranked for the role with the reasons behind the score, and nearby candidates get a boost for on-site roles. No subscription: one payment per hire, held in escrow. Built at NewZenAlpha.",
+    "tags": [
+      "AI screening",
+      "ranking",
+      "LLM",
+      "KYC",
+      "marketplace"
+    ],
+    "links": {
+      "demo": "https://hireturant.com",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "project"
+  },
+  {
     "id": "corp-project-manager",
     "title": "CORP Project Manager",
     "summary": "A REST API for team project management.",
