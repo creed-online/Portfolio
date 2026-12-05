@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { progressToTimestep, scrollToProgress } from '../src/scroll/progress'
-import { formatHud } from '../src/ui/hud'
 
 describe('scrollToProgress', () => {
   it('maps linearly between start and end', () => {
@@ -22,16 +21,12 @@ describe('scrollToProgress', () => {
   })
 })
 
-describe('progressToTimestep / formatHud', () => {
+describe('progressToTimestep', () => {
   it('counts down from 1000 to 0', () => {
     expect(progressToTimestep(0)).toBe(1000)
     expect(progressToTimestep(0.5)).toBe(500)
     expect(progressToTimestep(1)).toBe(0)
     expect(progressToTimestep(1.5)).toBe(0)
     expect(progressToTimestep(-1)).toBe(1000)
-  })
-  it('formats the HUD line', () => {
-    expect(formatHud(0, 42)).toBe('t = 1000 · seed 42')
-    expect(formatHud(0.9996, 7)).toBe('t = 0 · seed 7')
   })
 })

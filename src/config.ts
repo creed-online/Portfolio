@@ -1,4 +1,8 @@
-/** Site-wide constants. Colours mirror the CSS custom properties in style.css (docs/design.md §2). */
+/**
+ * Site-wide constants. The editorial page tokens live in style.css; the particle / WebGL
+ * constants below belong to the old dark experience (src/core, src/particles) and stay until
+ * those modules are removed.
+ */
 
 export const HERO_LINES = ['VARUN KUMAR', 'SAXENA'] as const
 /** Name layout below NARROW_NAME_WIDTH px (design.md §5: three lines on small phones). */
@@ -103,16 +107,27 @@ export const QUALITY = {
   warmupSeconds: 1.5,
 } as const
 
+export interface ContactInfo {
+  email: string
+  github: string
+  linkedin: string
+  /** Path under public/ (e.g. 'cv.pdf') or a full URL. The footer omits the CV link while unset. */
+  cv?: string
+}
+
 /**
- * Contact links for the terminal in the About section.
- * TODO(owner): these are PLACEHOLDERS. Replace each value with your real details.
- * TODO(owner): to add a CV, put it at public/cv.pdf, add `cv: 'cv.pdf'` here and restore
- * the `contact --cv` line in index.html (handled by contactLinks()).
+ * Footer contact links (rendered by src/ui/contact.ts).
+ * TODO(owner): these are PLACEHOLDERS. Replace each value with your real details, and mirror
+ * the email and LinkedIn URL in the footer of index.html (what visitors without JS see).
+ * TODO(owner): to add a CV, put it at public/cv.pdf and add `cv: 'cv.pdf'` here.
  */
-export const CONTACT: { email: string; github: string; linkedin: string; cv?: string } = {
+export const CONTACT: ContactInfo = {
   email: 'hello@example.com', // TODO(owner): placeholder
   github: 'https://github.com/creed-online', // TODO(owner): confirm
   linkedin: 'https://www.linkedin.com/in/your-handle', // TODO(owner): placeholder
 }
+
+/** Static portrait shown until (or instead of) the portrait module, relative to the site base. */
+export const PORTRAIT_FALLBACK = 'portrait/portrait-infrared.webp'
 
 export const DATA_URL = 'data/projects.embedded.json'
