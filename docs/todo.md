@@ -20,9 +20,9 @@ Synced with [prd.md](prd.md). Editorial rebuild, current state.
 - [ ] Draft PR opened; owner merges; enable GitHub Pages
 
 ## Owner to-do
-- [ ] Fill `[CITY]` in the masthead (`index.html`)
-- [ ] Fill the `[N]` numbers in Results (`index.html`)
-- [ ] Rewrite the About text and the abstract pitch (marked `[EDIT]` in `index.html`)
+- [x] Fill `[CITY]` in the masthead (`index.html`)
+- [x] Fill the `[N]` numbers in Results (`index.html`)
+- [x] Rewrite the About text and the abstract pitch (marked `[EDIT]` in `index.html`)
 - [ ] Set your real email and LinkedIn in `CONTACT` in `src/config.ts`, and the same two in the footer of `index.html` (what visitors without JavaScript see)
 - [ ] Replace the placeholder projects in `public/data/projects.json`, then re-run `scripts/embed.py`
 - [ ] Add `public/og-image.png` (1200x630), then uncomment the og:image and twitter:image tags in `index.html`
