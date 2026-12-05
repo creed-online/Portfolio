@@ -178,6 +178,7 @@
 }
 
 .nn-end__of {
+  margin-left: 0.25em;
   font-size: 30px;
   color: var(--fig-muted);
 }
