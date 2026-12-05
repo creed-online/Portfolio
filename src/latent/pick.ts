@@ -40,6 +40,7 @@ export function projectToScreen(
   viewProj: ArrayLike<number>,
   width: number,
   height: number,
+  out: ScreenPoint = { x: 0, y: 0, depth: 0 },
 ): ScreenPoint {
   const [x, y, z] = world
   const e = viewProj
@@ -47,8 +48,14 @@ export function projectToScreen(
   const cy = e[1] * x + e[5] * y + e[9] * z + e[13]
   const cz = e[2] * x + e[6] * y + e[10] * z + e[14]
   const cw = e[3] * x + e[7] * y + e[11] * z + e[15]
-  if (cw <= 0) return { x: NaN, y: NaN, depth: Infinity }
-  const nx = cx / cw
-  const ny = cy / cw
-  return { x: (nx * 0.5 + 0.5) * width, y: (0.5 - ny * 0.5) * height, depth: cz / cw }
+  if (cw <= 0) {
+    out.x = NaN
+    out.y = NaN
+    out.depth = Infinity
+    return out
+  }
+  out.x = ((cx / cw) * 0.5 + 0.5) * width
+  out.y = (0.5 - (cy / cw) * 0.5) * height
+  out.depth = cz / cw
+  return out
 }

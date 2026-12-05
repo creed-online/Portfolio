@@ -78,6 +78,7 @@ export class Explorer {
   private down: { x: number; y: number; t: number } | null = null
   private label: { el: HTMLElement; glyph: HTMLElement; name: HTMLElement; cluster: HTMLElement; x: number; y: number; shown: boolean }
   private clusterLabels: { el: HTMLElement; pos: Vec3 }[] = []
+  private labelScreen: ScreenPoint = { x: 0, y: 0, depth: 0 }
   private labelsRoot: HTMLElement | null
   private search: HTMLInputElement | null
   private searchStatus: HTMLElement | null
@@ -149,6 +150,8 @@ export class Explorer {
   openItem(index: number, returnFocus: HTMLElement | null): void {
     const item = this.o.data.items[index]
     if (!item) return
+    // Opened from the keyboard list elsewhere on the page: bring the explorer into view first.
+    if (!this.active) this.o.goToExplorer()
     this.selected = index
     this.setHover(index, 'anchor')
     this.o.panel.open(item, this.o.styles.get(item.cluster), returnFocus ?? this.o.buttons[index] ?? null)
@@ -181,7 +184,7 @@ export class Explorer {
     const w = this.o.engine.width
     const h = this.o.engine.height
     for (let i = 0; i < this.world.length; i++) {
-      this.screen[i] = projectToScreen(this.world[i], this.viewProj.elements, w, h)
+      projectToScreen(this.world[i], this.viewProj.elements, w, h, this.screen[i])
     }
 
     this.updateEmphasis(delta)
@@ -481,7 +484,7 @@ export class Explorer {
     const w = this.o.engine.width
     const h = this.o.engine.height
     for (const { el, pos } of this.clusterLabels) {
-      const s = projectToScreen(pos, this.viewProj.elements, w, h)
+      const s = projectToScreen(pos, this.viewProj.elements, w, h, this.labelScreen)
       const on = Number.isFinite(s.x) && s.depth <= 1
       el.style.opacity = on ? '' : '0'
       if (on) el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${(s.y - 28).toFixed(1)}px, 0) translateX(-50%)`

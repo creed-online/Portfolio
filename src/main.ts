@@ -171,7 +171,10 @@ function boot(): App | null {
     else window.scrollTo({ top: y, behavior: reducedMotion ? 'auto' : 'smooth' })
   }
 
+  let disposed = false
   const setupLatent = (data: EmbeddedData) => {
+    // The fetch can resolve after an HMR dispose; don't build onto a dead app.
+    if (disposed) return
     const styles = clusterStyles(data.clusters)
     const color = new THREE.Color()
     const toLinear = (hex: string): [number, number, number] => {
@@ -269,6 +272,7 @@ function boot(): App | null {
     scroll,
     ui,
     dispose: () => {
+      disposed = true
       offFrame()
       offResize()
       offTerminal()

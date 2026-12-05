@@ -28,7 +28,6 @@ export interface ParticleUniforms {
   uMotion: THREE.IUniform<number>
   uColorNoise: THREE.IUniform<THREE.Color>
   uColorName: THREE.IUniform<THREE.Color>
-  uColorStar: THREE.IUniform<THREE.Color>
   /** Half extents the unit noise cube is scaled by (follows the viewport). */
   uNoiseExtent: THREE.IUniform<THREE.Vector3>
   /** Global brightness (dims the cloud behind the About section). */
@@ -101,7 +100,6 @@ export class ParticleSystem {
       uMotion: { value: options.reducedMotion ? 0 : 1 },
       uColorNoise: { value: new THREE.Color(COLORS.noise) },
       uColorName: { value: new THREE.Color(COLORS.name) },
-      uColorStar: { value: new THREE.Color(COLORS.star) },
       uNoiseExtent: { value: new THREE.Vector3(9, 6, 5) },
       uDim: { value: 1 },
     }
