@@ -11,7 +11,7 @@ const PAPER_IDS = readdirSync(new URL('./work/', import.meta.url), { withFileTyp
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  // Served from the root of https://varunkumarsaxena.tech (Azure Static Web Apps).
+  // Served from the root of https://varunkumarsaxena.tech (GitHub Pages, custom domain).
   base: '/',
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
