@@ -49,12 +49,33 @@ export interface PortraitOptions {
   label?: string
 }
 
+/**
+ * loading: no dots yet (setProgress is remembered). live: WebGL dots, scrubbable.
+ * static: fell back to the crisp image (no WebGL, no data, context lost); progress is fixed at 1.
+ */
+export type PortraitMode = 'loading' | 'live' | 'static'
+
+export interface PortraitState {
+  /** True while autoplay / replay is animating. */
+  playing: boolean
+  mode: PortraitMode
+}
+
+export type ProgressListener = (p: number, state: PortraitState) => void
+
 export interface PortraitHandle {
   dispose(): void
-  /** 0 = noise, 1 = assembled. Takes over from autoplay (for scroll-driving). */
+  /** 0 = noise, 1 = assembled. Takes over from autoplay (for scroll-driving and scrubbing). */
   setProgress(p: number): void
   /** Back to noise and play again. */
   replay(): void
+  /** Current progress, 0 = noise, 1 = assembled. */
+  progress(): number
+  /**
+   * Called with the progress whenever it changes (every autoplay frame, every setProgress) and
+   * when the mode changes. Also called once right away. Returns an unsubscribe function.
+   */
+  onProgress(cb: ProgressListener): () => void
 }
 
 const INK = '#121212'
@@ -247,6 +268,14 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   let autoplayed = false
   let lastStatus = ''
   let fallen = false
+  let mode: PortraitMode = 'loading'
+  const listeners = new Set<ProgressListener>()
+  const state = (): PortraitState => ({ playing: timeline.isPlaying, mode })
+  function emit(): void {
+    if (!listeners.size) return
+    const s = state()
+    for (const cb of listeners) cb(timeline.progress, s)
+  }
 
   const now = () => performance.now()
 
@@ -266,6 +295,7 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
     }
     const s = statusText(grid ? grid.count : null, timeline.phase)
     if (s !== lastStatus) status!.textContent = lastStatus = s
+    emit()
   }
 
   function loop(): void {
@@ -289,13 +319,18 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   function fallback(): void {
     // Reduced motion, no WebGL, or no data: the crisp halftone, immediately.
     fallen = true
-    // Nothing to re-run once we show the static halftone.
+    mode = 'static'
+    hideReplay()
+    timeline.set(1)
+    apply()
+  }
+
+  function hideReplay(): void {
+    // Nothing to re-run once we show the static halftone (or the visitor asked for no motion).
     if (replayBtn) {
       replayBtn.hidden = true
       replayBtn.style.display = 'none'
     }
-    timeline.set(1)
-    apply()
   }
 
   function resize(): void {
@@ -325,7 +360,15 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   function start(file: DotsFile): void {
     if (disposed) return
     grid = parseDots(file)
-    if (reduced || !(gl = createGL(grid, opts.seed ?? 7))) return fallback()
+    if (!(gl = createGL(grid, opts.seed ?? 7))) return fallback()
+    mode = 'live'
+    if (reduced) {
+      // No autoplay: start on the finished halftone. The dots stay available for scrubbing,
+      // which is user-driven motion.
+      autoplayed = true
+      hideReplay()
+      if (!manual) timeline.set(1)
+    }
     const canvas = gl.renderer.domElement
     canvas.style.cssText = LAYER
     canvas.setAttribute('aria-hidden', 'true')
@@ -434,6 +477,14 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
 
   return {
     replay,
+    progress: () => timeline.progress,
+    onProgress(cb: ProgressListener) {
+      listeners.add(cb)
+      cb(timeline.progress, state())
+      return () => {
+        listeners.delete(cb)
+      }
+    },
     setProgress(p: number) {
       // Works before the dots have loaded too; ignored once we've fallen back to the image.
       if (disposed || fallen) return
@@ -447,6 +498,7 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
       if (disposed) return
       disposed = true
       cancelAnimationFrame(raf)
+      listeners.clear()
       ac.abort()
       io?.disconnect()
       ro?.disconnect()

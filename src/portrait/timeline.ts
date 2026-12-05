@@ -1,7 +1,8 @@
 // Timing of the noise -> image animation. Everything derives from one progress value p in
 // [0, 1] (0 = noise, 1 = assembled), mapped to seconds on the mockup's timeline:
 //   dot i flies from its delay d_i (0-0.9s) for 1.9s, then fades over 0.9s starting at d_i + 1.7s;
-//   the crisp halftone fades in over 1.1s starting at 1.9s.
+//   the crisp halftone fades in over the last 30% of p (2.45s to 3.5s), so it is fully in only
+//   at p = 1; scrubbing back below about 0.95 fades it out again and the dots show through.
 // The shader repeats dotFly/dotAlpha in GLSL; keep the two in sync.
 
 export const TIMING = {
@@ -9,8 +10,8 @@ export const TIMING = {
   maxDelay: 0.9,
   fadeAfter: 1.7,
   fade: 0.9,
-  imgDelay: 1.9,
-  imgFade: 1.1,
+  imgDelay: 2.45,
+  imgFade: 1.05,
   /** Opacity of a dot while it flies (mockup: .35). */
   dotOpacity: 0.35,
   /** Scale of a dot at the start of its flight (mockup: .6). */
@@ -43,7 +44,7 @@ export function dotAlpha(p: number, delay: number): number {
   return TIMING.dotOpacity * (1 - clamp01(t / TIMING.fade))
 }
 
-/** Opacity of the crisp halftone image. */
+/** Opacity of the crisp halftone image: smoothstep from p = 0.7 to p = 1, continuous both ways. */
 export function crispOpacity(p: number): number {
   const t = (progressToSeconds(p) - TIMING.imgDelay) / TIMING.imgFade
   const k = clamp01(t)

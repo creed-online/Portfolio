@@ -142,6 +142,24 @@ describe('easing and per-dot progress', () => {
     const mid = crispOpacity((TIMING.imgDelay + TIMING.imgFade / 2) / TOTAL)
     expect(mid).toBeCloseTo(0.5)
   })
+
+  it('crisp image is fully in only at p = 1, so scrubbing back shows the dots', () => {
+    expect(TIMING.imgDelay + TIMING.imgFade).toBeCloseTo(TOTAL)
+    expect(crispOpacity(1)).toBe(1)
+    expect(crispOpacity(0.99)).toBeGreaterThan(0.99)
+    expect(crispOpacity(0.94)).toBeLessThan(0.9)
+    expect(crispOpacity(0.85)).toBeCloseTo(0.5)
+    expect(crispOpacity(0.7)).toBe(0)
+    expect(crispOpacity(0.5)).toBe(0)
+    // monotonic and continuous: no popping while scrubbing either way
+    let prev = 0
+    for (let i = 0; i <= 1000; i++) {
+      const v = crispOpacity(i / 1000)
+      expect(v).toBeGreaterThanOrEqual(prev)
+      expect(v - prev).toBeLessThan(0.01)
+      prev = v
+    }
+  })
 })
 
 describe('Timeline', () => {
