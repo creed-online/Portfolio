@@ -1,60 +1,179 @@
+import '@fontsource/instrument-serif/400.css'
+import '@fontsource/instrument-serif/400-italic.css'
+import '@fontsource-variable/inter'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/500.css'
 import './style.css'
-import heroImg from './assets/hero.png'
-import typescriptLogo from './assets/typescript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.ts'
+import { CONTACT, DATA_URL, PORTRAIT_FALLBACK } from './config'
+import { loadEmbeddedData, type EmbeddedData } from './data/projects'
+import { contactLinks, renderContact } from './ui/contact'
+import { initDenoiseHook } from './games/denoise/hook'
+import type { FigureHandle } from './figure'
+import { figLetter, mountWorkPreview, type PreviewEntry } from './ui/preview'
+import { buildWorkRows, latentCaption, renderLatentIndex, renderWorkRows } from './ui/work'
+import { isSearchShortcut } from './ui/shortcut'
+import { mostlyInView } from './latent/launch'
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${typescriptLogo}" class="framework" alt="TypeScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.ts</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+const base = import.meta.env.BASE_URL
 
-<div class="ticks"></div>
+/** The static portrait path in index.html is root-relative; make sure it follows the site base. */
+function initPortraitFallback(): void {
+  const img = document.querySelector<HTMLImageElement>('[data-portrait-fallback]')
+  if (!img) return
+  // No portrait yet: keep the empty frame instead of a broken-image icon and alt text.
+  const missing = () => img.classList.add('is-missing')
+  img.addEventListener('error', missing)
+  img.addEventListener('load', () => img.classList.remove('is-missing'))
+  const src = base + PORTRAIT_FALLBACK
+  if (!img.src.endsWith(src)) img.src = src
+  else if (img.complete && img.naturalWidth === 0) missing()
+}
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://www.typescriptlang.org" target="_blank">
-          <img class="button-icon" src="${typescriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+function renderData(data: EmbeddedData): void {
+  const work = document.querySelector<HTMLElement>('[data-work-list]')
+  if (work) {
+    const rows = buildWorkRows(data)
+    renderWorkRows(work, rows)
+    const entries = new Map<string, PreviewEntry>(
+      rows
+        .filter((r) => r.url)
+        .map((r, i) => [r.id, { id: r.id, caption: `fig. ${figLetter(i)} — ${r.url!.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} ↗` }]),
+    )
+    mountWorkPreview(work, entries, base)
+  }
+  const index = document.querySelector<HTMLElement>('[data-latent-index]')
+  if (index) renderLatentIndex(index, data)
+  const caption = document.querySelector<HTMLElement>('[data-latent-caption]')
+  if (caption) {
+    const b = document.createElement('b')
+    b.textContent = 'Fig. 1.'
+    caption.replaceChildren(b, ' ' + latentCaption(data))
+  }
+}
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+/**
+ * Loads the embedded project data once. The figure module (src/figure/**) can reuse this
+ * promise instead of fetching again.
+ */
+export const embeddedData: Promise<EmbeddedData> = loadEmbeddedData(base + DATA_URL)
 
-setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
+/**
+ * Portrait: three.js is loaded with a dynamic import so the first paint is HTML and CSS only.
+ * The static fallback stays visible until the module draws its canvas, then it is hidden.
+ */
+async function mountPortraitLazy(): Promise<void> {
+  const el = document.querySelector<HTMLElement>('#portrait')
+  if (!el) return
+  const [{ mountPortrait }, { mountScrub }] = await Promise.all([import('./portrait'), import('./hero/scrub')])
+  const portrait = mountPortrait(el)
+  const scale = document.querySelector<HTMLElement>('[data-scale]')
+  if (scale) mountScrub(scale, portrait) // the hero scale scrubs the portrait
+  const frame = el.querySelector<HTMLElement>('[data-portrait-frame]')
+  const fallback = el.querySelector<HTMLElement>('[data-portrait-fallback]')
+  if (!frame || !fallback) return
+  const hide = () => {
+    if (frame.querySelector('canvas')) {
+      fallback.style.visibility = 'hidden'
+      observer.disconnect()
+      window.clearTimeout(giveUp)
+    }
+  }
+  const observer = new MutationObserver(hide)
+  // Reduced motion or no WebGL: the canvas never appears, so stop watching after a while.
+  const giveUp = window.setTimeout(() => observer.disconnect(), 10_000)
+  observer.observe(frame, { childList: true })
+  hide()
+}
+
+let figurePromise: Promise<FigureHandle | null> | null = null
+
+/** Mounts Fig. 1 once (loads three.js and the figure module on first call). */
+function ensureFigure(): Promise<FigureHandle | null> {
+  figurePromise ??= (async () => {
+    const host = document.querySelector<HTMLElement>('#figure-1')
+    if (!host) return null
+    const [{ mountFigure }, data] = await Promise.all([import('./figure'), embeddedData])
+    return mountFigure(host, data)
+  })().catch((err: unknown) => {
+    console.error(err)
+    figurePromise = null // let a later attempt retry
+    return null
+  })
+  return figurePromise
+}
+
+function watchLatent(): void {
+  const section = document.querySelector<HTMLElement>('#latent')
+  if (!section) return
+  if (typeof IntersectionObserver === 'undefined') {
+    void ensureFigure()
+    return
+  }
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect()
+        void ensureFigure()
+      }
+    },
+    { rootMargin: '400px 0px' },
+  )
+  io.observe(section)
+}
+
+/**
+ * The one place for the search shortcut: `/` or Ctrl/Cmd+K anywhere (except while typing in
+ * another field) scrolls to Fig. 1, mounts it if needed and focuses its search.
+ */
+function wireSearchShortcut(): void {
+  document.addEventListener('keydown', (e) => {
+    const search = document.querySelector('#figure-1 input[type="search"]')
+    if (!isSearchShortcut(e, document.activeElement, search)) return
+    e.preventDefault()
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.querySelector('#latent')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+    void ensureFigure().then((fig) => fig?.focusSearch())
+  })
+}
+
+/** Fig. 1's header button: bring the figure into view if needed, then start Nearest Neighbour. */
+function wirePlayButton(): void {
+  const button = document.querySelector<HTMLButtonElement>('[data-play-nn]')
+  if (!button) return
+  button.addEventListener('click', () => {
+    const host = document.querySelector<HTMLElement>('#figure-1')
+    if (!host) return
+    const r = host.getBoundingClientRect()
+    if (!mostlyInView(r.top, r.bottom, window.innerHeight)) {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+      host.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+    }
+    void ensureFigure().then((fig) => fig?.startGame())
+  })
+}
+
+function boot(): void {
+  initPortraitFallback()
+  wireSearchShortcut()
+  wirePlayButton()
+  initDenoiseHook() // "Denoise me": click the hero name (the game itself loads on demand)
+  watchLatent()
+  mountPortraitLazy().catch((err: unknown) => console.error(err))
+  const infotree = document.querySelector<HTMLElement>('[data-infotree]')
+  if (infotree) import('./infotree').then((m) => m.mountInfotree(infotree)).catch((err: unknown) => console.error(err))
+  const links = document.querySelector<HTMLElement>('[data-contact-links]')
+  if (links) renderContact(links, contactLinks(CONTACT, base))
+
+  embeddedData.then(renderData).catch((err: unknown) => {
+    console.error(err)
+    const work = document.querySelector<HTMLElement>('[data-work-list]')
+    if (work) {
+      const li = document.createElement('li')
+      li.className = 'work__empty'
+      li.textContent = 'The work index could not be loaded.'
+      work.replaceChildren(li)
+    }
+  })
+}
+
+boot()

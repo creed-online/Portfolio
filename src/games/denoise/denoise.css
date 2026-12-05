@@ -1,0 +1,209 @@
+/* "Denoise me": hero-name easter egg (src/games/denoise). Loaded with the page via hook.ts,
+   so keep it small. */
+
+/* Keyboard opt-in: visually hidden until focused, then a small mono chip under the name. */
+.denoise-play {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  z-index: 4;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 11px/1.4 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.denoise-play:focus {
+  width: auto;
+  height: auto;
+  margin-top: 6px;
+  padding: 6px 10px;
+  overflow: visible;
+  clip-path: none;
+  border: 1.5px solid var(--ink);
+  outline: 2px solid var(--infrared);
+  outline-offset: 2px;
+}
+.denoise-play[hidden],
+.hero__name[data-denoise] .denoise-play:not(:focus) {
+  display: none;
+}
+
+/* The brush: 1.5px ink ring with a paper halo. Small while hovering, full size while playing. */
+.denoise-ring {
+  --d: 40px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: var(--d);
+  height: var(--d);
+  margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  box-sizing: border-box;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--paper);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    width 0.2s ease,
+    height 0.2s ease,
+    margin 0.2s ease,
+    opacity 0.15s ease;
+}
+.denoise-ring.is-on {
+  opacity: 1;
+}
+.hero__name.is-denoise-armed .hero__title {
+  cursor: none;
+}
+
+/* Playing: the real name fades to a ghost under the dots. */
+.hero__title,
+.hero__hot,
+.hero__stop {
+  transition:
+    color 0.35s ease,
+    background-color 0.35s ease,
+    opacity 0.35s ease;
+}
+.hero__name[data-denoise='play'] .hero__title {
+  color: rgba(18, 18, 18, 0.12);
+}
+.hero__name[data-denoise='play'] .hero__hot {
+  background-color: transparent;
+}
+.hero__name[data-denoise='play'] .hero__stop {
+  opacity: 0.12;
+}
+
+.denoise-canvas {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  touch-action: none; /* a finger drag is the brush, not a scroll */
+  cursor: none;
+  transition: opacity 0.35s ease;
+}
+.denoise-canvas.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Bottom bar: t scale, progress, signal. Sits over the hero scale while the game runs. */
+.denoise-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 11px/1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.3s ease;
+}
+.denoise-bar:focus {
+  outline: none;
+}
+.denoise-bar.is-leaving {
+  opacity: 0;
+}
+.denoise-bar__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.denoise-bar__chip {
+  padding: 2px 7px;
+  background: var(--infrared);
+  border: 1.5px solid var(--ink);
+  white-space: nowrap;
+}
+.denoise-bar__track {
+  height: 6px;
+  border: 1.5px solid var(--ink);
+}
+.denoise-bar__fill {
+  height: 100%;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.denoise-bar__row--meta {
+  flex-wrap: wrap;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.denoise-bar__esc {
+  color: var(--muted-2);
+}
+.denoise-bar__right {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.denoise-btn {
+  padding: 3px 9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.denoise-btn--done {
+  background: var(--infrared);
+}
+.denoise-btn:hover {
+  background: var(--row-hover);
+}
+.denoise-btn--done:hover {
+  background: var(--infrared);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.denoise-btn:focus-visible {
+  outline: 2px solid var(--infrared);
+  outline-offset: 2px;
+}
+.denoise-btn--done:focus-visible {
+  outline-color: var(--ink);
+}
+/* Desktop: reach past the scale's "drag to denoise" hint so it doesn't peek out below. */
+@media (min-width: 768px) {
+  .denoise-bar {
+    padding-bottom: 24px;
+  }
+}
+@media (pointer: coarse) {
+  .denoise-btn {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__title,
+  .hero__hot,
+  .hero__stop,
+  .denoise-ring,
+  .denoise-canvas,
+  .denoise-bar {
+    transition: none;
+  }
+}

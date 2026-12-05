@@ -1,0 +1,878 @@
+/* Fig. 1: paper-and-ink latent-space scatter. Infrared appears only on the best search match. */
+
+.fig1 {
+  --fig-paper: #efece6;
+  --fig-ink: #121212;
+  --fig-rule: #d9d4ca;
+  --fig-muted: #6b675f;
+  --fig-muted-2: #3a3833;
+  --fig-hot: #ff2e4d;
+  --fig-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --fig-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --fig-sans: Inter, 'Inter Variable', system-ui, sans-serif;
+
+  position: relative;
+  height: 100%;
+  min-height: 420px;
+  color: var(--fig-ink);
+}
+
+.fig1__plot {
+  position: absolute;
+  inset: 0;
+  border-left: 2px solid var(--fig-ink);
+  border-bottom: 2px solid var(--fig-ink);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 69px, var(--fig-rule) 69px 70px),
+    repeating-linear-gradient(90deg, transparent 0 69px, var(--fig-rule) 69px 70px),
+    var(--fig-paper);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fig1.is-webgl .fig1__plot {
+  cursor: grab;
+}
+
+.fig1.is-webgl.is-dragging .fig1__plot {
+  cursor: grabbing;
+}
+
+.fig1.is-pointing .fig1__plot {
+  cursor: pointer;
+}
+
+.fig1__layer,
+.fig1__labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.fig1__labels {
+  pointer-events: none;
+}
+
+.fig1__canvas,
+.fig1__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Labels (positioned by transform every frame) */
+.fig1__label,
+.fig1__cluster {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.fig1__label {
+  font-family: var(--fig-serif);
+  font-style: italic;
+  font-size: 20px;
+  line-height: 1.1;
+  color: var(--fig-ink);
+}
+
+.fig1__label--skill,
+.fig1__label--tool {
+  font-size: 16px;
+}
+
+.fig1__label.is-hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.fig1__label.is-dim {
+  opacity: 0.25;
+}
+
+/* The single infrared element: the best search match (its dot is drawn by the view). */
+.fig1__label.is-hot {
+  padding: 2px 10px;
+  font-size: 26px;
+  color: var(--fig-hot);
+  background: var(--fig-ink);
+  opacity: 1;
+}
+
+.fig1__cluster {
+  font-family: var(--fig-mono);
+  font-size: 10.5px;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fig-muted);
+}
+
+.fig1.is-searching .fig1__cluster {
+  opacity: 0.5;
+}
+
+/* Axes */
+.fig1__axis {
+  position: absolute;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fig1__axis--x {
+  left: 50%;
+  bottom: -30px;
+}
+
+.fig1__axis--y {
+  left: -34px;
+  top: 46%;
+  transform: translateX(-50%) rotate(-90deg);
+  transform-origin: center;
+  margin-left: 6px;
+}
+
+/* Search row */
+.fig1__search {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 6px 4px 2px;
+  font-family: var(--fig-mono);
+  font-size: 13px;
+  background: var(--fig-paper);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.fig1__prompt {
+  font-weight: 500;
+}
+
+.fig1__input {
+  width: min(34ch, calc(100vw - 110px));
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--fig-ink);
+  font: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.fig1__input::placeholder {
+  color: var(--fig-muted);
+  opacity: 1;
+}
+
+.fig1__input:focus {
+  outline: none;
+}
+
+.fig1__input:focus-visible {
+  outline: 2px solid var(--fig-ink);
+  outline-offset: 3px;
+}
+
+.fig1__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Live hint under the input: "↵ open argoes.app" or "↵ show in figure". Always takes its line
+   so the search row (a reserved area for label layout) keeps one height. */
+.fig1__hint {
+  flex-basis: 100%;
+  min-height: 18px;
+  margin: 4px 0 0 18px;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  color: var(--fig-muted);
+}
+
+.fig1__hint-key {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  background: var(--fig-hot);
+  color: var(--fig-ink);
+  text-align: center;
+}
+
+/* Hover card */
+.fig1__card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  max-width: 280px;
+  padding: 10px 12px 12px;
+  background: var(--fig-paper);
+  border: 1.5px solid var(--fig-ink);
+  /* Accepts pointer events for its buttons; the figure keeps the hover alive over it. */
+  pointer-events: auto;
+  cursor: default;
+  visibility: hidden;
+}
+
+.fig1__card.has-link {
+  padding-right: 40px;
+}
+
+.fig1__card.is-shown {
+  visibility: visible;
+}
+
+.fig1__card-meta {
+  margin: 0 0 6px;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fig-muted-2);
+}
+
+.fig1__card-title {
+  margin: 0 0 4px;
+  font-family: var(--fig-serif);
+  font-size: 24px;
+  line-height: 1.05;
+}
+
+.fig1__card-summary {
+  margin: 0;
+  font-family: var(--fig-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Project card: "click → argoes.app ↗", the square `i` (details), and on touch Open / Details. */
+.fig1__card-launch {
+  display: none;
+  margin: 8px 0 0;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--fig-muted-2);
+}
+
+.fig1__card.has-link .fig1__card-launch {
+  display: block;
+}
+
+.fig1__card-info {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fig1__card.has-link .fig1__card-info {
+  display: block;
+}
+
+.fig1__card-info:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.fig1__card-actions {
+  display: none;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fig1__card.is-tap {
+  padding-right: 12px;
+}
+
+.fig1__card.is-tap .fig1__card-actions {
+  display: flex;
+}
+
+.fig1__card.is-tap .fig1__card-launch,
+.fig1__card.is-tap .fig1__card-info {
+  display: none;
+}
+
+.fig1__card-open,
+.fig1__card-details {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  font-family: var(--fig-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.fig1__card-open {
+  background: var(--fig-hot);
+  border-color: var(--fig-hot);
+  color: var(--fig-ink);
+}
+
+.fig1__card-details {
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+}
+
+/* Visually hidden (status line, keyboard list) */
+.fig1__sr,
+.fig1__list:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Project panel (src/ui/panel.ts EditorialPanel) */
+.fig-panel {
+  --fig-paper: #efece6;
+  --fig-ink: #121212;
+  --fig-muted: #6b675f;
+  --fig-muted-2: #3a3833;
+  --fig-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --fig-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --fig-sans: Inter, 'Inter Variable', system-ui, sans-serif;
+
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  width: min(420px, 100vw);
+  padding: 72px 32px 32px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--fig-paper);
+  border-left: 1.5px solid var(--fig-ink);
+  color: var(--fig-ink);
+  font-family: var(--fig-sans);
+  opacity: 0;
+  transform: translateX(16px);
+  transition:
+    opacity 200ms ease-in,
+    transform 200ms ease-in;
+}
+
+.fig-panel.is-open {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fig-panel__close {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: transparent;
+  border: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.fig-panel__meta,
+.fig-panel__label {
+  margin: 0 0 12px;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fig-muted-2);
+}
+
+.fig-panel__title {
+  margin: 0 0 16px;
+  font-family: var(--fig-serif);
+  font-size: 40px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.fig-panel__title:focus {
+  /* Programmatic focus target on open; not interactive, so no ring. */
+  outline: none;
+}
+
+/* "Open live ↗" / "View repo ↗": ink on an infrared chip, right under the title. */
+.fig-panel__open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 18px;
+  padding: 0 16px;
+  background: #ff2e4d;
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.fig-panel__open[hidden] {
+  display: none;
+}
+
+.fig-panel__open:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.fig-panel__open:focus-visible {
+  outline: 2px solid var(--fig-ink);
+  outline-offset: 2px;
+}
+
+.fig-panel__summary {
+  margin: 0 0 12px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.fig-panel__desc {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--fig-muted-2);
+}
+
+.fig-panel__tags,
+.fig-panel__links {
+  margin: 0 0 12px;
+  font-family: var(--fig-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.fig-panel__links {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 28px;
+  color: var(--fig-muted);
+}
+
+.fig-panel__links a {
+  color: var(--fig-ink);
+}
+
+.fig-panel__label {
+  padding-top: 16px;
+  border-top: 2px solid var(--fig-ink);
+}
+
+.fig-panel__nn {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fig-panel__nn-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--fig-ink);
+  color: var(--fig-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.fig-panel__nn-title {
+  font-family: var(--fig-serif);
+  font-style: italic;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.fig-panel__nn-score {
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  color: var(--fig-muted);
+}
+
+.fig-panel__nn-button:hover .fig-panel__nn-title,
+.fig-panel__nn-button:focus-visible .fig-panel__nn-title {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.fig-panel__nn-button:focus-visible,
+.fig-panel__close:focus-visible {
+  outline: 2px solid var(--fig-ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .fig-panel {
+    top: auto;
+    left: 0;
+    width: 100%;
+    max-height: 80dvh;
+    padding: 68px max(20px, env(safe-area-inset-left)) max(28px, env(safe-area-inset-bottom));
+    border-left: 0;
+    border-top: 1.5px solid var(--fig-ink);
+    transform: translateY(16px);
+  }
+
+  .fig-panel__close {
+    top: 12px;
+    right: 16px;
+  }
+
+  .fig-panel__title {
+    font-size: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fig-panel,
+  .fig-panel.is-open {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Narrow plots: smaller labels so more of them fit; keep the y-axis label on screen. */
+@media (max-width: 600px) {
+  .fig1__label {
+    font-size: 16px;
+  }
+
+  .fig1__label--skill,
+  .fig1__label--tool {
+    font-size: 13px;
+  }
+
+  .fig1__label.is-hot {
+    font-size: 20px;
+  }
+
+  .fig1__axis--y {
+    left: 12px;
+    margin-left: 0;
+  }
+}
+
+/* The keyboard list appears, compact and mono, while one of its buttons has focus. */
+.fig1__sr-focusable:focus-within {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  max-height: 45%;
+  overflow-y: auto;
+  padding: 10px 12px;
+  background: var(--fig-paper);
+  border: 1.5px solid var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-cluster {
+  margin: 8px 0 2px;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fig-muted);
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-link {
+  color: var(--fig-ink);
+  text-underline-offset: 2px;
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-link:focus-visible {
+  outline: 1.5px solid var(--fig-ink);
+  outline-offset: 1px;
+  background: var(--fig-rule);
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-link + .fig1__list-button {
+  display: inline-block;
+  width: auto;
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-button {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--fig-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fig1__sr-focusable:focus-within .fig1__list-button:focus-visible {
+  outline: 1.5px solid var(--fig-ink);
+  outline-offset: -1.5px;
+  background: var(--fig-rule);
+}
+
+/* "paper →": the case study, next to the card's `i` and under the panel's launch link. */
+.fig1__card.has-paper {
+  max-width: 300px;
+}
+
+.fig1__card.has-paper .fig1__card-meta {
+  margin-right: 66px;
+}
+
+.fig1__card-paper {
+  position: absolute;
+  top: 8px;
+  right: 38px;
+  display: none;
+  height: 24px;
+  padding: 0 6px;
+  border: 1.5px solid var(--fig-ink);
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  line-height: 21px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.fig1__card.has-paper .fig1__card-paper {
+  display: block;
+}
+
+.fig1__card.has-paper.is-tap .fig1__card-paper {
+  right: 8px;
+}
+
+.fig1__card-paper:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.fig-panel__paper {
+  display: block;
+  width: fit-content;
+  margin: -6px 0 18px;
+  font-family: var(--fig-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--fig-ink);
+  text-underline-offset: 3px;
+}
+
+.fig-panel__paper[hidden] {
+  display: none;
+}
+
+.fig-panel__paper:hover {
+  background: #ff2e4d;
+  text-decoration: none;
+}
+
+/* Nearest Neighbour (src/games/nn): the figure's side. The game's cards live in game.css. */
+.fig1.is-playing .fig1__search {
+  display: none;
+}
+
+.fig1__game-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.fig1__game-line.is-shown {
+  visibility: visible;
+}
+
+.fig1__game-line line {
+  stroke: var(--fig-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+/* Round prompt: a faint preview from the hovered dot to the round card. */
+.fig1__game-line.is-ghost line {
+  opacity: 0.35;
+  stroke-width: 1;
+}
+
+.fig1__game-line.is-animated.is-shown:not(.is-ghost) line {
+  animation: fig1-line-in 0.45s ease-out both;
+}
+
+@keyframes fig1-line-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fig1__label.is-pick {
+  opacity: 1;
+}
+
+.fig1.is-playing .fig1__plot {
+  cursor: crosshair;
+}
+
+.fig1__list-play[hidden] {
+  display: none !important;
+}
+
+/* The one-time nudge under the plot: mono chip, ink text, the play part on infrared. */
+.fig1__nudge {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 14px);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 4px 4px 10px;
+  border: 1.5px solid var(--fig-ink);
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.fig1__nudge[hidden] {
+  display: none;
+}
+
+.fig1__nudge-play {
+  padding: 4px 8px;
+  border: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  background: var(--fig-hot);
+  color: var(--fig-ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.fig1__nudge-play:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.fig1__nudge-play:focus-visible {
+  outline: 2px solid var(--fig-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fig1__nudge {
+    animation: fig1-nudge-in 0.35s ease-out both;
+  }
+}
+
+@keyframes fig1-nudge-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Below the UMAP-1 axis label, full width so it never collides with it. */
+  .fig1__nudge {
+    left: 0;
+    right: auto;
+    top: calc(100% + 40px);
+    white-space: normal;
+  }
+  .fig1__nudge-play {
+    min-height: 44px;
+    flex: none;
+  }
+}

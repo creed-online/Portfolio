@@ -2,12 +2,248 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Varun Kumar Saxena · AI Full-Stack Engineer</title>
+    <meta
+      name="description"
+      content="Varun Kumar Saxena, AI full-stack engineer. I build AI products end to end: retrieval, agents, APIs and the interface people use. Selected work, mapped by embedding."
+    />
+    <meta name="theme-color" content="#EFECE6" />
+    <meta name="color-scheme" content="light" />
+    <link rel="canonical" href="https://varunkumarsaxena.tech/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>portfolio-website</title>
+
+    <!-- Open Graph / Twitter. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Varun Kumar Saxena" />
+    <meta property="og:title" content="Varun Kumar Saxena · AI Full-Stack Engineer" />
+    <meta
+      property="og:description"
+      content="AI products built end to end, from the retrieval pipeline to the interface. Selected work, laid out as a map of embeddings."
+    />
+    <meta property="og:url" content="https://varunkumarsaxena.tech/" />
+    <meta property="og:image" content="https://varunkumarsaxena.tech/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Varun Kumar Saxena, AI full-stack engineer, with an infrared halftone portrait" />
+    <meta name="twitter:image" content="https://varunkumarsaxena.tech/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Varun Kumar Saxena · AI Full-Stack Engineer" />
+    <meta
+      name="twitter:description"
+      content="AI products built end to end, from the retrieval pipeline to the interface. Selected work, laid out as a map of embeddings."
+    />
   </head>
   <body>
-    <div id="app"></div>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <div class="page">
+      <header class="masthead">
+        <p class="masthead__row">
+          <span>Vol. 01 — Portfolio</span>
+          <span>Varun Kumar Saxena</span>
+          <span>AI Full-Stack Engineer</span>
+          <span>Jaipur &amp; Bengaluru, India — 2026</span>
+        </p>
+        <nav class="masthead__nav" aria-label="Sections">
+          <ul>
+            <li><a href="#latent">Latent space</a></li>
+            <li><a href="#work">Work</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="#infotree">Infotree</a></li>
+            <li><a href="#contact">Contact</a></li>
+          </ul>
+        </nav>
+      </header>
+    </div>
+
+    <main id="main">
+      <div class="page">
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero__text">
+            <div class="hero__name">
+              <h1 id="hero-title" class="hero__title">
+                Varun <i class="hero__hot">Kumar</i><br />Saxena<span class="hero__stop" aria-hidden="true"></span>
+              </h1>
+              <!-- Easter egg (src/games/denoise): clicking the name or this button starts "Denoise me". -->
+              <button type="button" class="denoise-play" data-denoise-play hidden>Play: denoise my name</button>
+              <!-- Grain over the left side of the name (noise fading to clean type). -->
+              <svg class="hero__grain" aria-hidden="true" focusable="false">
+                <defs>
+                  <filter id="edm-noise">
+                    <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="7"></feTurbulence>
+                    <feColorMatrix values="0 0 0 0 .93  0 0 0 0 .92  0 0 0 0 .90  0 0 0 2.4 -1.1"></feColorMatrix>
+                  </filter>
+                  <linearGradient id="edm-ramp" x1="0" x2="1" y1="0" y2="0">
+                    <stop offset="0" stop-color="#fff" stop-opacity="1"></stop>
+                    <stop offset=".42" stop-color="#fff" stop-opacity="0"></stop>
+                  </linearGradient>
+                  <mask id="edm-mask"><rect width="100%" height="100%" fill="url(#edm-ramp)"></rect></mask>
+                </defs>
+                <rect width="100%" height="100%" filter="url(#edm-noise)" mask="url(#edm-mask)"></rect>
+              </svg>
+            </div>
+
+            <!--
+              Diffusion timestep scale. Static until src/hero/scrub.ts makes it a slider (the chip
+              becomes the thumb) once the portrait's dots are live; stays static if they never are.
+            -->
+            <div class="scale" data-scale role="img" aria-label="Diffusion timestep: t equals 1000, noise, to t equals 0, signal">
+              <span class="scale__end" aria-hidden="true">t = 1000</span>
+              <span class="scale__track" data-scale-track>
+                <span class="scale__dots" aria-hidden="true"></span>
+                <span class="scale__line" aria-hidden="true"></span>
+                <span class="scale__tag" data-scale-thumb aria-hidden="true">noise → signal</span>
+                <span class="scale__hint" data-scale-hint aria-hidden="true" hidden>drag to denoise</span>
+              </span>
+              <span class="scale__end" aria-hidden="true">t = 0</span>
+            </div>
+
+            <div class="abstract">
+              <div>
+                <h2 class="label">Abstract</h2>
+                <p class="abstract__lead">
+                  I build AI products end to end: the retrieval pipeline, the agents, the API, and the app people actually use.
+                </p>
+              </div>
+              <div>
+                <h2 class="label">Methods</h2>
+                <p class="abstract__body">
+                  Python, TypeScript, React, Node.js, PostgreSQL, Claude and Groq APIs, RAG, multi-agent systems,
+                  Docker, Azure, GitHub Actions.
+                </p>
+              </div>
+              <div>
+                <h2 class="label">Results</h2>
+                <p class="abstract__body abstract__body--results">3 AI products shipped in my first 2 months at NewZenAlpha · ARGOES live at argoes.app · spok1 open source.</p>
+                <p class="badge"><span class="badge__dot" aria-hidden="true"></span>Open to AI engineering roles</p>
+              </div>
+            </div>
+          </div>
+
+          <!--
+            Mount point for src/portrait/** (loaded lazily after first paint). The frame is the
+            module's button: until it takes over, the static fallback image below shows. The module
+            adds its layers inside the button and fills the caption's status, hint and replay button.
+          -->
+          <figure id="portrait" class="portrait-mount" data-mount="portrait">
+            <button
+              type="button"
+              class="portrait__frame"
+              data-portrait-frame
+              aria-pressed="false"
+              aria-label="Portrait drawn in infrared halftone dots. Press to show the original photo."
+            >
+              <img
+                class="portrait__fallback"
+                data-portrait-fallback
+                src="/portrait/portrait-infrared.webp"
+                width="341"
+                height="519"
+                alt=""
+                decoding="async"
+              />
+              <span class="portrait__tag" data-portrait-tag aria-hidden="true">FIG. 0</span>
+            </button>
+            <figcaption class="portrait__caption" data-portrait-caption>
+              <span class="portrait__status">
+                <span data-portrait-status>Fig. 0 · portrait · t = 0</span>
+                <span class="muted" data-portrait-hint>Varun Kumar Saxena, in infrared halftone</span>
+              </span>
+              <button type="button" class="portrait__replay" data-portrait-replay>↻ Re-run denoise</button>
+            </figcaption>
+          </figure>
+        </section>
+      </div>
+
+      <section id="latent" class="latent" aria-labelledby="latent-title">
+        <div class="page latent__inner">
+          <div class="section-head">
+            <h2 id="latent-title" class="display-2">The work, <i>embedded</i>.</h2>
+            <div class="section-head__meta">
+              <p class="label label--lg">Fig. 1 — drag · hover · click</p>
+              <button type="button" class="play-nn" data-play-nn>▶&#xFE0E; Play: nearest neighbour</button>
+            </div>
+          </div>
+          <figure class="latent__figure">
+            <div class="latent__plot">
+              <!-- Mount point for src/figure/** (loaded lazily when this section nears the viewport). It draws its own grid, axes and UMAP labels. -->
+              <div id="figure-1" class="figure-mount" data-mount="figure-1"></div>
+            </div>
+            <figcaption class="latent__caption" data-latent-caption>
+              <b>Fig. 1.</b> 14 projects, skills and tools, embedded with MiniLM (384-d) and projected with UMAP.
+              Filled dots are shipped projects; the highlighted one is the nearest match to your search.
+            </figcaption>
+          </figure>
+          <!-- Plain list of every item for search engines and screen readers, filled from the data. -->
+          <div class="visually-hidden" data-latent-index>
+            <noscript>
+              <p>The interactive figure needs JavaScript. The project list is in the Work index below and at data/projects.json.</p>
+            </noscript>
+          </div>
+        </div>
+      </section>
+
+      <div class="page">
+        <section id="work" class="work" aria-labelledby="work-title">
+          <h2 id="work-title" class="visually-hidden">Work index</h2>
+          <div class="work__head" aria-hidden="true">
+            <span>No.</span><span>Project</span><span>Nearest neighbour</span><span>Cluster</span><span>Year</span>
+          </div>
+          <ol class="work__list" data-work-list>
+            <noscript>
+              <li class="work__empty">The work index needs JavaScript. The data is at data/projects.json.</li>
+            </noscript>
+          </ol>
+        </section>
+
+        <section id="about" class="about" aria-labelledby="about-title">
+          <h2 id="about-title" class="label label--lg">About</h2>
+          <div class="about__body">
+            <p class="about__lead">
+              I'm Varun, an AI engineer at NewZenAlpha in Bengaluru. I'm still finishing a B.Tech in Computer
+              Science at Jaipur National University, and I shipped three AI products in my first two months.
+            </p>
+            <p class="about__text">
+              Before that I ran the tech and business side of Raksh India, a wellness venture: 17+ events, a
+              Shopify store and B2B outreach. I like building systems that run on their own, with guardrails.
+              spok1 and ARGOES are two of them.
+            </p>
+          </div>
+        </section>
+
+        <section id="infotree" class="infotree" aria-labelledby="infotree-title">
+          <div class="infotree__head">
+            <h2 id="infotree-title" class="display-2 infotree__title">Infotree, <i>clustered.</i></h2>
+            <p class="infotree__lede">
+              Everything else about me, grouped the way a clustering algorithm would group it. Hover a leaf to
+              trace its branch back to the root.
+            </p>
+          </div>
+          <!-- Filled by src/infotree/** (data in src/infotree/data.ts, loaded lazily). The same tree is at /links/. -->
+          <div class="infotree__tree" data-infotree>
+            <noscript><p><a href="links/">Education, certifications and links</a></p></noscript>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer id="contact" class="contact">
+      <div class="page contact__inner">
+        <p class="contact__title">Correspondence<br /><i>welcome.</i></p>
+        <!-- Links are filled from CONTACT in src/config.ts; the CV link is added only when one is set. -->
+        <ul class="contact__links" data-contact-links>
+          <li>
+            <a class="contact__email" data-contact="email" href="mailto:varunkumarsaxena26@gmail.com"
+              >✉ <span data-contact-text>varunkumarsaxena26@gmail.com</span> →</a
+            >
+          </li>
+          <li><a data-contact="github" href="https://github.com/creed-online"><span data-contact-text>github.com/creed-online</span></a></li>
+          <li><a data-contact="linkedin" href="https://www.linkedin.com/in/varun-kumar-saxena-67a46b311/"><span data-contact-text>LinkedIn</span></a></li>
+        </ul>
+      </div>
+    </footer>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B7 · Infotree as a dendrogram</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#D9D4CA}
+a{color:#121212}
+path,circle,rect{transition:stroke .15s ease,fill .15s ease,stroke-width .15s ease}
+</style>
+</helmet>
+<div style="display: flex; gap: 80px; align-items: flex-start; padding: 64px; font-family: Inter, system-ui, sans-serif; color: #121212">
+
+  <!-- ================= DESKTOP SECTION ================= -->
+  <div style="flex: 0 0 1440px; display: flex; flex-direction: column; gap: 16px">
+    <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; text-transform: uppercase; letter-spacing: .1em">① Main page section · 1440 — hover any leaf</div>
+    <section style="background: #EFECE6; padding: 0 64px 64px">
+      <div style="display: flex; flex-wrap: wrap; gap: 16px 48px; justify-content: space-between; align-items: end; padding: 72px 0 28px; border-bottom: 2px solid #121212">
+        <h2 style="margin: 0; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 104px; line-height: .9; letter-spacing: -.03em">Infotree, <span style="font-style: italic">clustered.</span></h2>
+        <p style="margin: 0; max-width: 360px; font-size: 15px; line-height: 1.55; color: #3A3833">Everything else about me, grouped the way a clustering algorithm would group it. Hover a leaf to trace its branch back to the root.</p>
+      </div>
+
+      <!-- linkage axis -->
+      <div style="position: relative; height: 44px; border-bottom: 1px solid #D9D4CA; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #6B675F">
+        <span style="position: absolute; left: {{rootX}}px; bottom: 10px; transform: translateX(-2px)">d = 1.0</span>
+        <span style="position: absolute; left: {{clusterX}}px; bottom: 10px; transform: translateX(-50%)">0.5</span>
+        <span style="position: absolute; left: {{leafX}}px; bottom: 10px; transform: translateX(-50%)">0</span>
+        <span style="position: absolute; left: {{listX}}px; bottom: 10px; text-transform: uppercase; letter-spacing: .1em">Leaf</span>
+        <span style="position: absolute; right: 0; bottom: 10px; text-transform: uppercase; letter-spacing: .1em">linkage distance ←</span>
+      </div>
+
+      <div style="position: relative; height: {{H}}px; margin-top: 8px">
+        <svg width="{{treeW}}" height="{{H}}" aria-hidden="true" style="position: absolute; left: 0; top: 0; overflow: visible">
+          <sc-for list="{{segs}}" as="s" hint-placeholder-count="14">
+            <path d="{{s.d}}" fill="none" stroke="{{s.stroke}}" stroke-width="{{s.w}}"></path>
+          </sc-for>
+          <sc-for list="{{hot}}" as="s" hint-placeholder-count="2">
+            <path d="{{s.d}}" fill="none" stroke="#FF2E4D" stroke-width="3"></path>
+          </sc-for>
+          <rect x="{{rootNodeX}}" y="{{rootNodeY}}" width="14" height="14" fill="{{rootFill}}" stroke="#121212" stroke-width="1.5"></rect>
+          <text x="{{rootX}}" y="{{rootLabelY}}" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing=".08em" fill="#121212">ROOT · V.K.S.</text>
+          <sc-for list="{{cnodes}}" as="c" hint-placeholder-count="3">
+            <circle cx="{{c.x}}" cy="{{c.y}}" r="6" fill="{{c.fill}}" stroke="#121212" stroke-width="1.5"></circle>
+            <text x="{{c.lx}}" y="{{c.ly}}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing=".08em" fill="#121212">{{c.label}}</text>
+          </sc-for>
+          <sc-for list="{{lnodes}}" as="n" hint-placeholder-count="11">
+            <circle cx="{{n.x}}" cy="{{n.y}}" r="{{n.r}}" fill="{{n.fill}}" stroke="#121212" stroke-width="1.5"></circle>
+          </sc-for>
+        </svg>
+
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="11">
+          <a href="#" onMouseEnter="{{r.enter}}" onMouseLeave="{{r.leave}}" onFocus="{{r.enter}}" onBlur="{{r.leave}}" style="position: absolute; left: {{listX}}px; right: 0; top: {{r.top}}px; height: {{RH}}px; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto 40px; gap: 16px; align-items: center; padding: 0 12px; box-sizing: border-box; border-top: 1px solid #D9D4CA; background: {{r.bg}}; color: #121212; text-decoration: none">
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: {{r.idxColor}}">{{r.idx}}</span>
+            <span style="font-family: 'Instrument Serif', serif; font-size: 26px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="font-style: {{r.style}}">{{r.title}}</span></span>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #3A3833; white-space: nowrap">{{r.meta}}</span>
+            <span style="justify-self: end; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; background: {{r.arrBg}}; border: 1.5px solid #121212; font-family: 'IBM Plex Mono', monospace; font-size: 14px">{{r.arrow}}</span>
+          </a>
+        </sc-for>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 18px; border-top: 1px solid #121212; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #3A3833">
+        <span>Fig. 2 — ward linkage over {{leafCount}} leaves · 3 clusters</span>
+        <span style="display: inline-flex; gap: 8px; align-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: #FF2E4D; border: 1.5px solid #121212"></span>preferred channel</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= MOBILE /links ================= -->
+  <div style="flex: 0 0 390px; display: flex; flex-direction: column; gap: 16px">
+    <div style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; text-transform: uppercase; letter-spacing: .1em">② /links · 390 — the tree, vertical</div>
+    <div style="width: 390px; background: #EFECE6; padding: 0 20px 28px; box-sizing: border-box">
+      <header style="display: flex; justify-content: space-between; padding: 16px 0; border-bottom: 2px solid #121212; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .08em"><span>Infotree</span><span>d = 1.0 → 0</span></header>
+
+      <div style="display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: end; padding: 22px 0 20px">
+        <div style="position: relative; aspect-ratio: 341 / 519; border: 1.5px solid #121212; overflow: hidden"><img src="/_blob/697c5e57e4bcfd3fff9f42f8bfaebad4" alt="Halftone portrait of Varun Kumar Saxena" style="display: block; width: 100%; height: 100%; object-fit: cover"></div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <h1 style="margin: 0; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 42px; line-height: .88; letter-spacing: -.03em">Varun <span style="font-style: italic; background: #FF2E4D; padding: 0 .08em">Kumar</span> Saxena</h1>
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #3A3833">AI full-stack engineer · [CITY]</span>
+        </div>
+      </div>
+
+      <a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 56px; padding: 0 16px; background: #FF2E4D; border: 1.5px solid #121212; box-shadow: 4px 4px 0 #121212; text-decoration: none; font-family: 'IBM Plex Mono', monospace; font-size: 13px; text-transform: uppercase; letter-spacing: .06em"><span>● Email me</span><span>→</span></a>
+
+      <!-- root -->
+      <div style="display: flex; align-items: center; gap: 10px; margin-top: 30px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: .08em"><span style="width: 12px; height: 12px; background: #121212"></span>ROOT · V.K.S.</div>
+      <div style="margin-left: 5px; border-left: 1.5px solid #121212; padding-top: 6px">
+        <sc-for list="{{mclusters}}" as="c" hint-placeholder-count="3">
+          <div style="position: relative; padding: 14px 0 6px 22px">
+            <span style="position: absolute; left: 0; top: 22px; width: 16px; border-top: 1.5px solid {{c.line}}"></span>
+            <div style="display: flex; align-items: center; gap: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .1em"><span style="width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #121212; background: {{c.fill}}"></span>{{c.label}}</div>
+            <div style="margin: 6px 0 0 4px; border-left: 1.5px solid {{c.line}}">
+              <sc-for list="{{c.leaves}}" as="l" hint-placeholder-count="4">
+                <a href="#" onClick="{{l.tap}}" style="position: relative; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 8px 4px 8px 26px; box-sizing: border-box; border-bottom: 1px solid #D9D4CA; background: {{l.bg}}; text-decoration: none; color: #121212">
+                  <span style="position: absolute; left: 0; top: 50%; width: 18px; border-top: {{l.lw}}px solid {{l.line}}"></span>
+                  <span style="position: absolute; left: 14px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; border: 1.5px solid #121212; background: {{l.fill}}"></span>
+                  <span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="font-family: 'Instrument Serif', serif; font-size: 21px; line-height: 1.05">{{l.title}}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #3A3833">{{l.meta}}</span></span>
+                  <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: {{l.arrColor}}">{{l.arrow}}</span>
+                </a>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="margin-top: 24px; padding-top: 12px; border-top: 2px solid #121212; font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: #3A3833">Fig. 2 — tap a leaf to trace it</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2034,"height":1320}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { hc: -1, hl: -1, mc: 2, ml: 0 }; }
+  data() {
+    return [
+      { key: 'A', name: 'Education', leaves: [
+        { title: '[DEGREE], [FIELD]', meta: '[UNIVERSITY] · [YYYY]–[YYYY]', arrow: '↗' },
+        { title: '[SCHOOL / DIPLOMA]', meta: '[INSTITUTION] · [YYYY]', arrow: '↗' } ] },
+      { key: 'B', name: 'Certifications', leaves: [
+        { title: '[CERTIFICATION NAME]', meta: '[ISSUER] · [YYYY] · verify', arrow: '✓' },
+        { title: '[CERTIFICATION NAME]', meta: '[ISSUER] · [YYYY] · verify', arrow: '✓' },
+        { title: '[CERTIFICATION NAME]', meta: '[ISSUER] · [YYYY] · verify', arrow: '✓' },
+        { title: '[CERTIFICATION NAME]', meta: '[ISSUER] · [YYYY] · verify', arrow: '✓' } ] },
+      { key: 'C', name: 'Elsewhere', leaves: [
+        { title: 'Email', meta: '[you@domain]', arrow: '→', primary: true },
+        { title: 'GitHub', meta: 'creed-online', arrow: '↗' },
+        { title: 'LinkedIn', meta: '[handle]', arrow: '↗' },
+        { title: 'X', meta: '[@handle]', arrow: '↗' },
+        { title: 'CV', meta: 'PDF · 1 page', arrow: '↓' } ] }
+    ];
+  }
+  renderVals() {
+    const D = this.data(), RH = 56, GAP = 28;
+    const rootX = 8, clusterX = 250, leafX = 470, listX = 500, treeW = 480;
+    const { hc, hl, mc, ml } = this.state;
+    let n = 0, y = 0;
+    const segs = [], hot = [], cnodes = [], lnodes = [], rows = [];
+    const cys = [];
+    D.forEach((c, ci) => {
+      if (ci) y += GAP;
+      const ys = c.leaves.map((_, li) => { const v = y + RH / 2 + li * RH; return v; });
+      y += c.leaves.length * RH;
+      const cy = (ys[0] + ys[ys.length - 1]) / 2;
+      cys.push(cy);
+      c.leaves.forEach((l, li) => {
+        n++;
+        const ly = ys[li], on = hc === ci && hl === li;
+        const d = 'M' + clusterX + ' ' + cy + ' V' + ly + ' H' + leafX;
+        segs.push({ d, stroke: '#121212', w: 1.5 });
+        if (on) hot.push({ d });
+        lnodes.push({ x: leafX, y: ly, r: on ? 7 : 5, fill: on || l.primary ? '#FF2E4D' : (ci === 2 ? '#121212' : '#EFECE6') });
+        rows.push({
+          top: ly - RH / 2, idx: c.key + '.' + (li + 1), title: l.title, meta: l.meta, arrow: l.arrow,
+          style: ci === 0 ? 'italic' : 'normal',
+          bg: on ? '#E6E2DA' : 'transparent',
+          idxColor: on ? '#FF2E4D' : '#6B675F',
+          arrBg: on || l.primary ? '#FF2E4D' : 'transparent',
+          enter: () => this.setState({ hc: ci, hl: li }),
+          leave: () => this.setState({ hc: -1, hl: -1 })
+        });
+      });
+    });
+    const H = y;
+    const rootY = (cys[0] + cys[cys.length - 1]) / 2;
+    D.forEach((c, ci) => {
+      const d = 'M' + rootX + ' ' + rootY + ' V' + cys[ci] + ' H' + clusterX;
+      segs.unshift({ d, stroke: '#121212', w: 1.5 });
+      if (hc === ci) hot.unshift({ d });
+      cnodes.push({ x: clusterX, y: cys[ci], fill: hc === ci ? '#FF2E4D' : '#121212', lx: clusterX - 14, ly: cys[ci] - 10, label: c.key + '. ' + c.name.toUpperCase() });
+    });
+    const mclusters = D.map((c, ci) => ({
+      label: c.key + '. ' + c.name, line: mc === ci ? '#FF2E4D' : '#121212', fill: mc === ci ? '#FF2E4D' : '#EFECE6',
+      leaves: c.leaves.map((l, li) => {
+        const on = mc === ci && ml === li;
+        return { title: l.title, meta: l.meta, arrow: l.arrow,
+          line: on ? '#FF2E4D' : '#121212', lw: on ? 3 : 1.5,
+          fill: on || l.primary ? '#FF2E4D' : '#EFECE6', bg: on ? '#E6E2DA' : 'transparent',
+          arrColor: on ? '#FF2E4D' : '#121212',
+          tap: (e) => { e.preventDefault(); this.setState({ mc: ci, ml: li }); } };
+      })
+    }));
+    return {
+      H, RH, rootX, clusterX, leafX, listX, treeW, leafCount: n,
+      segs, hot, cnodes, lnodes, rows, mclusters,
+      rootNodeX: rootX - 7, rootNodeY: rootY - 7, rootLabelY: rootY - 16,
+      rootFill: hc >= 0 ? '#FF2E4D' : '#121212'
+    };
+  }
+}
+</script>
+</body>
+</html>

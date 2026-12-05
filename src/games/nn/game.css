@@ -1,0 +1,261 @@
+/* Nearest Neighbour (frame b of the Games board): paper cards with 1.5px ink borders over Fig. 1. */
+.nn-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.nn-layer[hidden],
+.nn-layer [hidden] {
+  display: none !important;
+}
+
+.nn-card,
+.nn-result > *,
+.nn-chip {
+  pointer-events: auto;
+}
+
+.nn-card {
+  position: absolute;
+  left: 18px;
+  top: 18px;
+  width: min(320px, calc(100% - 36px));
+  box-sizing: border-box;
+  padding: 14px 16px;
+  background: var(--fig-paper);
+  border: 1.5px solid var(--fig-ink);
+  color: var(--fig-ink);
+}
+
+.nn-card:focus-visible {
+  outline: 2px solid var(--fig-ink);
+  outline-offset: 2px;
+}
+
+.nn-card p {
+  margin: 0;
+}
+
+.nn-card__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nn-card__prompt {
+  margin: 10px 0 !important;
+  font-family: var(--fig-serif);
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.nn-card__ask {
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  color: var(--fig-muted-2);
+}
+
+.nn-card__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.nn-card__exit {
+  flex: none;
+  margin-left: auto;
+  padding: 3px 6px;
+  border: 1.5px solid var(--fig-ink);
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.nn-card__exit:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+/* Reveal: big "cos 0.81" bottom-left, the infrared chip bottom-right. */
+.nn-result {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+  color: var(--fig-ink);
+}
+
+.nn-result p {
+  margin: 0;
+}
+
+.nn-result__score {
+  padding: 6px 8px 4px 0;
+  background: color-mix(in srgb, var(--fig-paper) 88%, transparent);
+}
+
+.nn-result__cos {
+  font-family: var(--fig-serif);
+  font-size: 48px;
+  line-height: 0.9;
+}
+
+.nn-result__line,
+.nn-end__label,
+.nn-end__note {
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nn-result__line {
+  margin-top: 4px !important;
+}
+
+.nn-chip {
+  padding: 8px 10px;
+  border: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nn-chip--hot {
+  background: var(--fig-hot);
+}
+
+.nn-chip:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.nn-chip:focus-visible {
+  outline: 2px solid var(--fig-ink);
+  outline-offset: 2px;
+}
+
+/* End tally: same paper card, in the reveal area. */
+.nn-result--end {
+  display: block;
+  left: auto;
+  width: min(420px, calc(100% - 36px));
+  box-sizing: border-box;
+  padding: 14px 16px;
+  background: var(--fig-paper);
+  border: 1.5px solid var(--fig-ink);
+  pointer-events: auto;
+}
+
+.nn-end__total {
+  margin-top: 6px !important;
+  font-family: var(--fig-serif);
+  font-size: 64px;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+
+.nn-end__of {
+  margin-left: 0.25em;
+  font-size: 30px;
+  color: var(--fig-muted);
+}
+
+.nn-end__line {
+  margin-top: 4px !important;
+  font-family: var(--fig-serif);
+  font-style: italic;
+  font-size: 22px;
+}
+
+.nn-end__chips {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  text-align: center;
+}
+
+.nn-end__chip {
+  padding: 6px 0;
+  border: 1.5px solid var(--fig-ink);
+}
+
+.nn-end__chip.is-hit {
+  background: var(--fig-hot);
+}
+
+.nn-end__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 2px solid var(--fig-ink);
+}
+
+.nn-end__note {
+  color: var(--fig-muted-2);
+}
+
+.nn-end__actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .nn-card {
+    left: 10px;
+    top: 10px;
+    width: calc(100% - 20px);
+    padding: 10px 12px;
+  }
+  .nn-card__prompt {
+    font-size: 19px;
+  }
+  .nn-result {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+  }
+  .nn-result__cos {
+    font-size: 36px;
+  }
+  .nn-result--end {
+    width: auto;
+    padding: 10px 12px;
+  }
+  .nn-end__total {
+    font-size: 44px;
+  }
+  .nn-end__line {
+    font-size: 18px;
+  }
+}

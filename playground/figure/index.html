@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fig. 1 playground</title>
+    <style>
+      body {
+        margin: 0;
+        background: #efece6;
+        color: #121212;
+        font-family: Inter, system-ui, sans-serif;
+      }
+      main {
+        max-width: 1312px;
+        margin: 0 auto;
+        padding: 48px clamp(20px, 4vw, 64px) 96px;
+      }
+      #figure-1 {
+        height: 560px;
+        max-width: 1312px;
+      }
+      .note {
+        margin-top: 52px;
+        font-size: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="figure-1"></div>
+      <p class="note"><b>Fig. 1.</b> Playground. <code>?static</code> forces the SVG fallback, <code>?reduced</code> reduced motion, <code>?q=agent</code> runs a search.</p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

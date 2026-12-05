@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B4 · Editorial + Infrared, portrait</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EFECE6}
+a{color:#121212}a:hover{text-decoration-thickness:3px}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #EFECE6; color: #121212; font-family: Inter, system-ui, sans-serif">
+
+  <div style="max-width: 1440px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 64px)">
+    <header style="display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between; align-items: center; padding: 22px 0; border-bottom: 2px solid #121212; font-family: 'IBM Plex Mono', monospace; font-size: 12px; text-transform: uppercase; letter-spacing: .08em">
+      <span>Vol. 01 — Portfolio</span><span>Varun Kumar Saxena</span><span>AI Full-Stack Engineer</span><span>[CITY], India — 2026</span>
+    </header>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 48px clamp(40px, 5vw, 80px); align-items: flex-start; padding: clamp(32px, 5vw, 72px) 0 56px; border-bottom: 1px solid #121212">
+      <div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 32px">
+        <div style="position: relative">
+          <h1 style="margin: 0; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: clamp(64px, 10vw, 152px); line-height: .86; letter-spacing: -.035em">Varun <i style="background: {{hot}}; padding: 0 .12em; box-decoration-break: clone; -webkit-box-decoration-break: clone">Kumar</i><br>Saxena<span aria-hidden="true" style="display: inline-block; width: .16em; height: .16em; background: {{hot}}; border: 3px solid #121212; margin-left: .06em"></span></h1>
+          <svg aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none">
+            <defs>
+              <filter id="edm-noise"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="7"></feTurbulence><feColorMatrix values="0 0 0 0 .93  0 0 0 0 .92  0 0 0 0 .90  0 0 0 2.4 -1.1"></feColorMatrix></filter>
+              <linearGradient id="edm-ramp" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="1"></stop><stop offset=".42" stop-color="#fff" stop-opacity="0"></stop></linearGradient>
+              <mask id="edm-mask"><rect width="100%" height="100%" fill="url(#edm-ramp)"></rect></mask>
+            </defs>
+            <rect width="100%" height="100%" filter="url(#edm-noise)" mask="url(#edm-mask)"></rect>
+          </svg>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 0; font-family: 'IBM Plex Mono', monospace; font-size: 12px">
+          <span>t = 1000</span>
+          <span style="flex: 1 1 200px; height: 6px; background: repeating-linear-gradient(90deg, #121212 0 2px, transparent 2px 9px)"></span>
+          <span style="background: {{hot}}; padding: 6px 10px; border: 1.5px solid #121212">noise → signal</span>
+          <span style="flex: 1 1 200px; height: 2px; background: #121212"></span>
+          <span>t = 0</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 28px 40px; padding-top: 12px">
+      <div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 12px">Abstract</div><p style="margin: 0; font-family: 'Instrument Serif', serif; font-size: 26px; line-height: 1.25">I build AI products end to end: the retrieval pipeline, the agent, the API, and the interface someone actually clicks. <span style="color: #6B675F">[EDIT]</span></p></div>
+      <div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 12px">Methods</div><p style="margin: 0; font-size: 16px; line-height: 1.6; color: #3A3833">Python, TypeScript, FastAPI, React, Postgres + pgvector, LLM APIs, evaluation harnesses, Docker and Kubernetes.</p></div>
+      <div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 12px">Results</div><p style="margin: 0 0 14px; font-size: 16px; line-height: 1.6; color: #3A3833">[N] products shipped · [N] years building.</p><span style="display: inline-flex; gap: 8px; align-items: center; background: {{hot}}; border: 1.5px solid #121212; padding: 8px 12px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; text-transform: uppercase; letter-spacing: .06em"><span style="width: 8px; height: 8px; background: #121212; border-radius: 50%"></span>Open to AI engineering roles</span></div>
+    </div>
+      </div>
+
+      <figure style="flex: 1 1 320px; max-width: 420px; margin: 0; display: flex; flex-direction: column; gap: 12px">
+        <button type="button" aria-pressed="{{pinned}}" aria-label="Portrait of Varun Kumar Saxena in a palace doorway, drawn in infrared halftone dots. Press to show the original photo." onMouseMove="{{lensMove}}" onMouseLeave="{{lensLeave}}" onClick="{{lensPin}}" onFocus="{{lensFocus}}" onBlur="{{lensBlur}}" style="position: relative; display: block; width: 100%; padding: 0; aspect-ratio: 341 / 519; border: 1.5px solid #121212; background: #EFECE6; overflow: hidden; cursor: {{cursor}}">
+          <img src="/_blob/697c5e57e4bcfd3fff9f42f8bfaebad4" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: {{imgO}}; transition: opacity 1.1s ease {{imgDelay}}s">
+          <sc-for list="{{dots}}" as="d" hint-placeholder-count="40">
+            <span style="position: absolute; left: {{d.x}}%; top: {{d.y}}%; width: {{d.w}}%; aspect-ratio: 1; border-radius: 50%; background: {{hot}}; opacity: {{d.o}}; transform: {{d.tf}}; transition: transform 1.9s cubic-bezier(.16,1,.3,1) {{d.delay}}s, opacity .9s ease {{d.fade}}s"></span>
+          </sc-for>
+          <img src="/_blob/01adf8785b951d23e0b9fd8b39ff6412" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; filter: {{origFilter}}; clip-path: circle({{lensR}}px at {{lx}}px {{ly}}px); transition: clip-path {{clipT}}">
+          <span aria-hidden="true" style="position: absolute; left: {{ringL}}px; top: {{ringT}}px; width: {{ringD}}px; height: {{ringD}}px; border: 1.5px solid #121212; border-radius: 50%; box-shadow: 0 0 0 3px #EFECE6; opacity: {{ringO}}; pointer-events: none; transition: opacity .2s ease"></span>
+          <span aria-hidden="true" style="position: absolute; left: {{tagL}}px; top: {{tagT}}px; transform: translateX(-50%); background: #121212; color: #EFECE6; padding: 3px 7px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: .06em; white-space: nowrap; opacity: {{ringO}}; pointer-events: none">t = 0 · original</span>
+          <span style="position: absolute; left: 12px; top: 12px; background: #EFECE6; border: 1.5px solid #121212; padding: 4px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: .06em; color: #121212">FIG. 0</span>
+        </button>
+        <figcaption style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .06em">
+          <span style="display: flex; flex-direction: column; gap: 4px"><span>{{dotCount}} dots · {{status}}</span><span style="color: #6B675F">{{hint}}</span></span>
+          <button onClick="{{replay}}" style="min-height: 44px; padding: 0 14px; background: transparent; border: 1.5px solid #121212; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; cursor: pointer">↻ Re-run denoise</button>
+        </figcaption>
+      </figure>
+    </section>
+  </div>
+
+  <section id="latent" style="border-top: 1px solid #121212; border-bottom: 1px solid #121212">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 64px clamp(20px, 4vw, 64px) 72px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 28px">
+        <h2 style="margin: 0; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: clamp(52px, 6.5vw, 104px); line-height: .95; letter-spacing: -.02em">The work, <i>embedded</i>.</h2>
+        <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; text-transform: uppercase; letter-spacing: .08em">Fig. 1 — drag · hover · click</span>
+      </div>
+      <figure style="margin: 0">
+        <div style="position: relative; height: 560px; border-left: 2px solid #121212; border-bottom: 2px solid #121212; background: repeating-linear-gradient(0deg, transparent 0 69px, #D9D4CA 69px 70px), repeating-linear-gradient(90deg, transparent 0 69px, #D9D4CA 69px 70px)">
+          <sc-for list="{{points}}" as="p" hint-placeholder-count="12">
+            <div style="position: absolute; left: {{p.x}}%; top: {{p.y}}%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px">
+              <span style="width: {{p.size}}px; height: {{p.size}}px; border-radius: 50%; background: {{p.fill}}; border: 2px solid #121212; box-shadow: {{p.ring}}"></span>
+              <span style="font-family: 'Instrument Serif', serif; font-style: italic; font-size: {{p.font}}px; white-space: nowrap; background: {{p.tag}}; color: {{p.ink}}; padding: {{p.pad}}">{{p.label}}</span>
+            </div>
+          </sc-for>
+          <span style="position: absolute; left: 50%; bottom: -30px; font-family: 'IBM Plex Mono', monospace; font-size: 11px">UMAP-1 →</span>
+          <span style="position: absolute; left: -34px; top: 46%; transform: rotate(-90deg); font-family: 'IBM Plex Mono', monospace; font-size: 11px">UMAP-2 →</span>
+        </div>
+        <figcaption style="margin-top: 52px; max-width: 70ch; font-size: 15px; line-height: 1.55"><b>Fig. 1.</b> 14 projects, skills and tools, embedded with MiniLM (384-d) and projected with UMAP. Filled dots are shipped projects; the highlighted one is the nearest match to your search.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <div style="max-width: 1440px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 64px)">
+    <section id="work" style="padding: 64px 0">
+      <div style="display: grid; grid-template-columns: 60px minmax(0, 3fr) minmax(0, 2fr) 120px 60px; gap: 16px; padding-bottom: 12px; border-bottom: 2px solid #121212; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .08em"><span>No.</span><span>Project</span><span>Nearest neighbour</span><span>Cluster</span><span>Year</span></div>
+      <sc-for list="{{work}}" as="w" hint-placeholder-count="5">
+        <a href="#work" style="display: grid; grid-template-columns: 60px minmax(0, 3fr) minmax(0, 2fr) 120px 60px; gap: 16px; align-items: baseline; padding: 20px 12px; margin: 0 -12px; border-bottom: 1px solid #121212; text-decoration: none; background: {{w.bg}}">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px">{{w.n}}</span>
+          <span style="font-family: 'Instrument Serif', serif; font-size: clamp(28px, 3vw, 44px); line-height: 1">{{w.title}}</span>
+          <span style="font-size: 15px; color: #3A3833">→ {{w.nn}}</span>
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px">{{w.cluster}}</span>
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px">{{w.year}}</span>
+        </a>
+      </sc-for>
+    </section>
+  </div>
+
+  <footer id="contact" style="background: #121212; color: #EFECE6">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 72px clamp(20px, 4vw, 64px) 56px; display: flex; flex-wrap: wrap; gap: 32px; justify-content: space-between; align-items: end">
+      <p style="margin: 0; font-family: 'Instrument Serif', serif; font-size: clamp(56px, 8vw, 128px); line-height: .9">Correspondence<br><i style="color: {{hot}}">welcome.</i></p>
+      <div style="display: flex; flex-direction: column; gap: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 14px">
+        <a href="mailto:you@example.com" style="background: {{hot}}; color: #121212; padding: 14px 18px; text-decoration: none; text-transform: uppercase; letter-spacing: .06em">✉ [YOUR EMAIL] →</a>
+        <a href="https://github.com/creed-online" style="color: #EFECE6">github.com/creed-online</a><a href="#contact" style="color: #EFECE6">LinkedIn</a><a href="#contact" style="color: #EFECE6">CV (PDF)</a>
+      </div>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"originalBW":{"editor":"boolean","default":false},"hot":{"editor":"color","default":"#FF2E4D","options":["#FF2E4D","#FF3131","#FF4A1C","#FF2D87"]},"$preview":{"width":1440,"height":2900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { done: false, lx: 0, ly: 0, hover: false, pinned: false }; }
+  local(e) { const el = e.currentTarget, b = el.getBoundingClientRect(), k = el.offsetWidth / (b.width || 1); return { lx: (e.clientX - b.left) * k, ly: (e.clientY - b.top) * k, w: el.offsetWidth, h: el.offsetHeight }; }
+  componentDidMount() { this.timer = setTimeout(() => this.setState({ done: true }), 500); }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  grid() {
+    if (this._grid) return this._grid;
+    const D = '33224545446666caccbbbabcddeeeeeedaaaaaa9beea|4223554468665c89bcbbbbbbcdeeeeeecaaaaaaacfc9|3222455556886b889abbbbabadeeededdddb9aa9beea|333355555666ba9cbcbbbbbbcdeeddddddcdc99acfb9|3323454546556cacbcbbbbbbbcdeededaacdcda9beea|343354455655aaddedbbbbbacceececc999bdcc9cfb9|4334355556569ddeeeeedcbcbcdddbddb9999bcdbdea|34345545555ceeeeeeeeedcbbdddcdac99999acccfb9|44444554557deedeedeeeeebbcddcb9ba99999acbdda|3443545556beededeeeeefebbdddbcbc999999bbceb9|43335555579eeeecacceeeecabddcacbb999999cbdd9|3434555568deb968aa8efeedacddacac9999999cbeb9|43435545579ebba7a987efeeb79cbabaa999999cbdea|3434555577ed7a767757eced88789b9c9999999cbeb9|44325555679ea555545688cedb9a9a989999998bbdda|34356555788c668965678cfdcdedac9c9999999cbeba|333355556899b66655677dfebcddb9baccccb98cbddd|44355555799bc78877779fecbdddac8baabc999bbedf|44336555689ad96766789ddcabddbaaabbdca98badee|2335565678accd889bb87ebbcddd9b8bbccb889bbedf|33336455689adde899767edcbcddb99baadca88bacde|4335555678acded7876beddedddd9c9cbccb888bbecf|23345555679adeec787dedcddddcbcbaccdc988bacde|3336645678abeecc87dedccccccbbabbddcb889bbecf|34345555679bdedd979debbabbcacabbbdeca88bacee|4435455678acddea659edcaaacbccbcccccc888baecf|4444555567ccbcbd756edaaaaacbdccbdccba88bacee|443555559cbbaabed8edbaaa9ccdddcdcccb888baecf|334555559babaaabbbddbaaaabbcedccdccca88aabed|34565557bbaaaaababbaaaaabcdceeeeddcb888baedf|34456555bca9aaababbaaa9abcdbdefeedcbb88aaced|44464449ccbbaaaababbaabbcdbcefeeccbcc88baede|23265655cdbbbaaabbbbabcc9dbadeeecbbed98aabed|3345655adcbbccccbbabbccbdbbbefdcbdfde98badde|43365556ddbbbccdcc9cbdcbdbbacfffefedde9aabed|43555559dcbcccccebabcbaccbabeffeeccccc9badde|44355556cdbccccdedccbabcdbaadefeecbbbceddcde|4356555bccbcccdddbbbabcdbbabeffdbbbededddddf|34365557ccccbccdddaaabcdbabadeffeeedcdeeeeee|43545569ccccccdddbbbcddbbcaceeffecbaacb999ae|33465456cdccccdddc9cbccbbccadefcedcbbbd9899b|4365556addccddddbbccbbbabccceecefebabcc8898d|44455558decccdddccbcacbbbbbbeeededbbbcdb889b|4455556ccdccdccccaaccbbba9aeeebbe96789a8888d|33565559ceccccccbcccbaabaacdeeeaa7566679898b|3454556cddcbbbccbccdcbbaacdeedbb76567798888c|2255655bcccccccdbc9cbbbaabbcedea86567899888a|3366557bcdccdcccccccabbaaaceddd765678988888c|4355555856dccdccbdbccbbaaaceddd965678998888a|3465557768ddcddccbbccbaa9cedcca556789988888b|3356656866adddeccbaaaaaa9cedcc9556789998888a|3454558766cdeecbbaaaaa9aaedcc85567899988888a|34655569767ddecbab8a9aceeeecd855678999888889|4566558766addccbbaacdefffeed7556789998888889|33645559766cddcdbccdedcceeee65567aa988888889|45555588767dddeeebdeeeedeed55567cc8888888889|44665569766bededdeeeeeecbdd45558dd9888888888|35455588767dddcacdbdeedbbb45559eeeb888888888|33655569766abccaaba9bbabba656689bed788888888|35555588668aaabcccbaaacccd9568777bdcba998878|34545579766caaccaacbabdcccd77898679dcccccccb|35555589669eda9abbcacbabab89a987887cccbbaaab|34655569867dcedcccd8babbab7777877887abbccccc|3545559966bccedddecccaabb7777877887877777778|34655579767d8ceeeeebecabd7777778787788887777|4555668876d879ceeedecccba7887887787788888888';
+    const rows = D.split('|'), COLS = 44, HR = 66.968, out = [];
+    let i = 0;
+    rows.forEach((row, r) => row.split('').forEach((ch, c) => {
+      const lvl = parseInt(ch, 16); if (!lvl) return;
+      const rnd = (n) => { const x = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+      out.push({ x: ((c + (r % 2 ? 0.5 : 0) + 0.5) / COLS * 100).toFixed(2), y: ((r + 0.5) / HR * 100).toFixed(2),
+        w: (lvl / 15 * 1.1 / COLS * 100).toFixed(3), sx: ((rnd(1) - .5) * 560).toFixed(0), sy: ((rnd(2) - .5) * 760).toFixed(0),
+        delay: (rnd(3) * .9).toFixed(2), fade: (rnd(3) * .9 + 1.7).toFixed(2) });
+      i++;
+    }));
+    return (this._grid = out);
+  }
+  renderVals() {
+    const hot = this.props.hot ?? '#FF2E4D';
+    const pts = [
+      ['RAG Assistant', 18, 30, 'p', true], ['Support Triage Agent', 26, 44, 'p'], ['LLM Eval Harness', 14, 56, 'p'], ['LangChain', 31, 24, 't'],
+      ['Analytics Dashboard', 60, 22, 'p'], ['FastAPI Service', 70, 36, 'p'], ['TypeScript', 55, 42, 's'], ['pgvector', 46, 33, 't'],
+      ['Churn Model', 42, 72, 'p'], ['Data & ML', 33, 82, 's'],
+      ['K8s Platform', 80, 66, 'p'], ['Docker', 88, 52, 't']
+    ];
+    const points = pts.map(([label, x, y, kind, hit]) => ({ label, x, y,
+      size: hit ? 22 : kind === 'p' ? 14 : 10,
+      fill: hit ? hot : kind === 'p' ? '#121212' : '#EFECE6',
+      ring: hit ? '0 0 0 6px #EFECE6, 0 0 0 8px #121212' : 'none',
+      tag: hit ? '#121212' : 'transparent', ink: hit ? hot : '#121212', pad: hit ? '2px 10px' : '0',
+      font: hit ? 26 : kind === 'p' ? 20 : 16 }));
+    const work = [
+      ['01', 'RAG Assistant', 'Support Triage Agent', 'LLM & Agents', '2026', true],
+      ['02', 'Support Triage Agent', 'LLM Eval Harness', 'LLM & Agents', '2025'],
+      ['03', 'Analytics Dashboard', 'FastAPI Service', 'Full Stack', '2024'],
+      ['04', 'Churn Model', 'Data & ML', 'Data & ML', '2024'],
+      ['05', 'K8s Platform', 'Docker', 'Infra', '2023']
+    ].map(([n, title, nn, cluster, year, on]) => ({ n, title, nn, cluster, year, bg: 'transparent' }));
+    const done = this.state.done;
+    const dots = this.grid().map((d) => ({ x: d.x, y: d.y, w: d.w, delay: d.delay, fade: done ? d.fade : 0,
+      tf: done ? 'translate(-50%, -50%)' : 'translate(calc(-50% + ' + d.sx + 'px), calc(-50% + ' + d.sy + 'px)) scale(.6)',
+      o: done ? 0 : .35 }));
+    const st = this.state, R = 76, big = 1400;
+    const lensR = st.pinned ? big : st.hover ? R : 0;
+    const showRing = st.hover && !st.pinned;
+    const lens = {
+      pinned: st.pinned ? 'true' : 'false', cursor: st.hover && !st.pinned ? 'none' : 'pointer',
+      lensR, lx: st.lx.toFixed(1), ly: st.ly.toFixed(1),
+      clipT: st.hover && !st.pinned ? 'none' : '.45s cubic-bezier(.16,1,.3,1)',
+      ringL: (st.lx - R).toFixed(1), ringT: (st.ly - R).toFixed(1), ringD: R * 2, ringO: showRing ? 1 : 0,
+      tagL: st.lx.toFixed(1), tagT: (st.ly + R + 8).toFixed(1),
+      origFilter: this.props.originalBW ? 'grayscale(1) contrast(1.05)' : 'none',
+      hint: st.pinned ? 'showing original · press again for dots' : 'hover to look under the noise · tap on mobile',
+      lensMove: (e) => { const p = this.local(e); this.setState({ hover: true, lx: p.lx, ly: p.ly }); },
+      lensLeave: () => this.setState({ hover: false }),
+      lensPin: (e) => { const p = this.local(e); this.setState({ pinned: !this.state.pinned, lx: p.lx || p.w / 2, ly: p.ly || p.h / 3 }); },
+      lensFocus: (e) => { const el = e.currentTarget; this.setState({ pinned: true, lx: el.offsetWidth / 2, ly: el.offsetHeight / 3 }); },
+      lensBlur: () => this.setState({ pinned: false })
+    };
+    return { ...lens, hot, points, work, dots, imgO: done ? 1 : 0, imgDelay: done ? 1.9 : 0, dotCount: dots.length.toLocaleString('en-US'),
+      status: done ? 't = 0 · denoised' : 't = 1000 · noise',
+      replay: () => { clearTimeout(this.timer); this.setState({ done: false }); this.timer = setTimeout(() => this.setState({ done: true }), 1500); } };
+  }
+}
+</script>
+</body>
+</html>

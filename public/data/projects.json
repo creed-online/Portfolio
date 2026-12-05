@@ -1,0 +1,280 @@
+[
+  {
+    "id": "spok1",
+    "title": "spok1",
+    "summary": "An always-on personal agent system with code-enforced guardrails, open source.",
+    "description": "A Claude Code manager runs on a zero-inbound Azure VM; it plans, audits usage and dispatches sub-agent teams from Discord or any laptop, with one shared memory (Mem0). A guard hook sorts Bash, PowerShell, SQL and HTTP calls into risk tiers T0-T3, with approval cards and a hash-chained audit log (258 guard tests, 19 ms p95). The asyncio runtime has a scheduler, watchers, a usage governor and a dead-man switch; 391 tests.",
+    "tags": [
+      "Python",
+      "Claude Code",
+      "MCP",
+      "asyncio",
+      "SQLite",
+      "Mem0",
+      "Azure"
+    ],
+    "links": {
+      "demo": "",
+      "github": "https://github.com/creed-online/spok1"
+    },
+    "year": 2026,
+    "kind": "project"
+  },
+  {
+    "id": "argoes",
+    "title": "ARGOES",
+    "summary": "An agentic commerce platform that finds revenue opportunities and drafts campaigns, live at argoes.app.",
+    "description": "A multi-tenant engine models customer depletion across 10,000 orders and surfaces replenishment, VIP upsell, flash deal and win-back opportunities; an LLM agent drafts the campaigns. Guardrails: a 25% minimum margin, separate human approve and execute steps, an audit trail, and AES-256-GCM for merchant credentials. Dispatch goes by email, WhatsApp and Razorpay links, with 3D dashboards in Three.js. It runs on Azure Container Apps.",
+    "tags": [
+      "React",
+      "TypeScript",
+      "Node.js",
+      "PostgreSQL",
+      "Prisma",
+      "LLM agents",
+      "Azure",
+      "Three.js"
+    ],
+    "links": {
+      "demo": "https://argoes.app",
+      "github": "https://github.com/creed-online/AI_Revenue_growth_Orchestrator"
+    },
+    "year": 2026,
+    "kind": "project"
+  },
+  {
+    "id": "hireturant",
+    "title": "HireTurant",
+    "summary": "A hiring marketplace that puts pre-vetted, verified candidates in front of employers in minutes.",
+    "description": "Every candidate is KYC-verified and takes an AI coding task and screening interview, scored per skill. Employers describe the job in plain words and AI drafts the post. Candidates arrive ranked for the role with the reasons behind the score, and nearby candidates get a boost for on-site roles. No subscription: one payment per hire, held in escrow. Built at NewZenAlpha.",
+    "tags": [
+      "AI screening",
+      "ranking",
+      "LLM",
+      "KYC",
+      "marketplace"
+    ],
+    "links": {
+      "demo": "https://hireturant.com",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "project"
+  },
+  {
+    "id": "corp-project-manager",
+    "title": "CORP Project Manager",
+    "summary": "A REST API for team project management.",
+    "description": "30+ endpoints, hierarchical tasks, file attachments, 3-tier role-based access, email notifications.",
+    "tags": [
+      "Node.js",
+      "Express",
+      "MongoDB",
+      "JWT"
+    ],
+    "links": {
+      "demo": "",
+      "github": "https://github.com/creed-online/CORP-Project-Manager"
+    },
+    "year": 2026,
+    "kind": "project"
+  },
+  {
+    "id": "raksh-india-portal",
+    "title": "Raksh India portal",
+    "summary": "The web portal and storefront for a wellness venture.",
+    "description": "A portal for Raksh CULT (community fitness events) and Raksh FIT (corporate wellness), plus a Shopify store, B2B outreach pipeline and the Raksh Index engagement benchmark.",
+    "tags": [
+      "Shopify",
+      "web",
+      "SEO",
+      "B2B outreach"
+    ],
+    "links": {
+      "demo": "",
+      "github": "https://github.com/creed-online/Raksh-India"
+    },
+    "year": 2025,
+    "kind": "project"
+  },
+  {
+    "id": "rag",
+    "title": "RAG",
+    "summary": "Retrieval-augmented generation: chunking, embeddings and answers grounded in sources.",
+    "description": "Retrieval-augmented generation: chunking, embeddings and answers grounded in sources.",
+    "tags": [
+      "RAG",
+      "embeddings",
+      "LLM"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "multi-agent-orchestration",
+    "title": "Multi-agent orchestration",
+    "summary": "Planning, dispatching and reviewing work across teams of LLM agents.",
+    "description": "Planning, dispatching and reviewing work across teams of LLM agents.",
+    "tags": [
+      "agents",
+      "orchestration",
+      "LLM"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "ai-guardrails",
+    "title": "AI guardrails",
+    "summary": "Code-enforced limits on what agents can do: risk tiers, approvals and audit logs.",
+    "description": "Code-enforced limits on what agents can do: risk tiers, approvals and audit logs.",
+    "tags": [
+      "guardrails",
+      "security",
+      "agents"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "ocr-speech-to-text",
+    "title": "OCR & speech-to-text",
+    "summary": "Turning images and voice, including Hindi/Hinglish, into structured text.",
+    "description": "Turning images and voice, including Hindi/Hinglish, into structured text.",
+    "tags": [
+      "OCR",
+      "speech-to-text"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "llm-apis",
+    "title": "LLM APIs (Claude, Groq)",
+    "summary": "Building on the Claude and Groq APIs: tool calling, prompts and cost control.",
+    "description": "Building on the Claude and Groq APIs: tool calling, prompts and cost control.",
+    "tags": [
+      "Claude",
+      "Groq",
+      "LLM"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "skill"
+  },
+  {
+    "id": "claude-code-mcp",
+    "title": "Claude Code & MCP",
+    "summary": "Claude Code as an agent runtime, extended with MCP servers.",
+    "description": "Claude Code as an agent runtime, extended with MCP servers.",
+    "tags": [
+      "Claude Code",
+      "MCP"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "tool"
+  },
+  {
+    "id": "postgres-supabase",
+    "title": "PostgreSQL & Supabase",
+    "summary": "Relational data, migrations and hosted Postgres.",
+    "description": "Relational data, migrations and hosted Postgres.",
+    "tags": [
+      "PostgreSQL",
+      "Supabase"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "tool"
+  },
+  {
+    "id": "docker",
+    "title": "Docker",
+    "summary": "Containers for local development and deployment.",
+    "description": "Containers for local development and deployment.",
+    "tags": [
+      "Docker"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "tool"
+  },
+  {
+    "id": "azure",
+    "title": "Azure",
+    "summary": "VMs and Container Apps for running products in production.",
+    "description": "VMs and Container Apps for running products in production.",
+    "tags": [
+      "Azure",
+      "cloud"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "tool"
+  },
+  {
+    "id": "threejs",
+    "title": "Three.js",
+    "summary": "3D dashboards and visuals in the browser.",
+    "description": "3D dashboards and visuals in the browser.",
+    "tags": [
+      "Three.js",
+      "WebGL"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "tool"
+  },
+  {
+    "id": "n8n-uipath",
+    "title": "n8n & UiPath",
+    "summary": "Workflow and RPA automation.",
+    "description": "Workflow and RPA automation.",
+    "tags": [
+      "n8n",
+      "UiPath",
+      "automation"
+    ],
+    "links": {
+      "demo": "",
+      "github": ""
+    },
+    "year": 2026,
+    "kind": "tool"
+  }
+]
