@@ -129,6 +129,14 @@ describe('infotree data', () => {
 
   it('captions the leaf and cluster counts', () => {
     expect(captionText(INFOTREE)).toBe(`Fig. 2 — ward linkage over ${leaves.length} leaves · 4 clusters`)
+    // A 1, B 3, C 4 (Email, GitHub, LinkedIn, Resume), D one per linked project.
+    expect(INFOTREE.map((c) => c.leaves.length)).toEqual([1, 3, 4, PROJECTS.filter((p) => p.kind === 'project').length])
+  })
+
+  it('lists ARGOES once, under D. Work, not again under C. Elsewhere', () => {
+    const c = INFOTREE.find((x) => x.key === 'C')!
+    expect(c.leaves.map((l) => l.title)).toEqual(['Email', 'GitHub', 'LinkedIn', 'Resume.pdf'])
+    expect(leaves.filter((l) => /argoes/i.test(l.title))).toHaveLength(1)
   })
 
   it('D. Work has one leaf per project, newest first, each opening projectUrl', () => {

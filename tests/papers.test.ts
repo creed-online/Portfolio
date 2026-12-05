@@ -14,7 +14,7 @@ import {
   wordCount,
 } from '../src/papers/logic'
 import { esc, readingText, renderPaperPage } from '../src/papers/render'
-import { buildWorkRows } from '../src/ui/work'
+import { buildWorkRows, PAPER_IDS, paperHref } from '../src/ui/work'
 import type { EmbeddedData } from '../src/data/projects'
 
 // The committed pages, as text (Vite glob import; the test env has no Node typings).
@@ -180,5 +180,26 @@ describe('generated pages', () => {
       // Line endings may be CRLF in a Windows checkout (core.autocrlf).
       expect(pages[`../work/${p.id}/index.html`]?.replace(/\r\n/g, '\n'), `work/${p.id}/index.html is stale`).toBe(renderPaperPage(p, PAPERS))
     }
+  })
+})
+
+describe('paper links from the main page', () => {
+  const projectIds = embedded.items.filter((it) => it.kind === 'project').map((it) => it.id)
+
+  it('every project id has a paper page, and paperHref points at it', () => {
+    expect(projectIds.length).toBeGreaterThan(0)
+    for (const id of projectIds) {
+      expect(PAPER_IDS, id).toContain(id)
+      expect(paperHref(id)).toBe(`work/${id}/`)
+      expect(pages[`../work/${id}/index.html`], `work/${id}/index.html`).toBeTypeOf('string')
+      expect(PAPERS.some((p) => p.id === id), id).toBe(true)
+    }
+    expect([...PAPER_IDS].sort()).toEqual([...projectIds].sort())
+  })
+
+  it('has no paper for skills, tools or unknown ids', () => {
+    const other = embedded.items.find((it) => it.kind !== 'project')!
+    expect(paperHref(other.id)).toBeNull()
+    expect(paperHref('nope')).toBeNull()
   })
 })

@@ -5,6 +5,7 @@ import { launchHint, launchTarget, parseLaunch } from '../latent/launch'
 import { clusterCentroids } from '../latent/clusters'
 import { pickNearest, type ScreenPoint } from '../latent/pick'
 import { EditorialPanel, type PanelContent } from '../ui/panel'
+import { paperHref } from '../ui/work'
 import { prefersReducedMotion } from '../utils/motion'
 import { GLView, webgl2 } from './gl'
 import { showingText } from './announce'
@@ -113,6 +114,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   cardInfo.tabIndex = -1 // pointer helper; the keyboard list has a Details button per project
   cardInfo.setAttribute('aria-label', 'Details')
   cardInfo.title = 'Details'
+  const cardPaper = h('a', 'fig1__card-paper', 'paper →')
+  cardPaper.tabIndex = -1 // pointer helper; the work index and the panel link the paper too
   const cardActions = h('div', 'fig1__card-actions')
   const cardOpen = h('a', 'fig1__card-open', 'Open ↗')
   cardOpen.target = '_blank'
@@ -122,7 +125,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   cardDetails.type = 'button'
   cardDetails.tabIndex = -1
   cardActions.append(cardOpen, cardDetails)
-  card.append(cardInfo, cardMeta, cardTitle, cardSummary, cardLaunch, cardActions)
+  card.append(cardInfo, cardPaper, cardMeta, cardTitle, cardSummary, cardLaunch, cardActions)
 
   const status = h('p', 'fig1__sr')
   status.id = `${searchId}-status`
@@ -290,6 +293,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     cardLaunch.textContent = url ? `click → ${urlHost(url)} ↗` : ''
     if (url) cardOpen.href = url
     else cardOpen.removeAttribute('href')
+    const paper = it.kind === 'project' ? paperHref(it.id) : null
+    card.classList.toggle('has-paper', paper !== null)
+    if (paper) cardPaper.href = paper
+    else cardPaper.removeAttribute('href')
     card.classList.add('is-shown')
   }
 

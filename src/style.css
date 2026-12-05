@@ -496,6 +496,30 @@ a:hover {
 .work__row:hover {
   background: var(--row-hover);
 }
+/* The row is one link to the live site; the case-study link is a sibling laid over its foot. */
+.work__item {
+  position: relative;
+}
+.work__item:has(.work__paper) .work__row {
+  padding-bottom: 34px;
+}
+.work__paper {
+  position: absolute;
+  left: 76px;
+  bottom: 10px;
+  padding: 2px 0;
+  font: 400 11px/1.2 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.work__paper:hover,
+.work__paper:focus-visible {
+  background: var(--infrared);
+  text-decoration: none;
+}
 .work__row:focus-visible {
   background: var(--row-hover);
   outline-offset: -2px;
@@ -732,6 +756,9 @@ a:hover {
   }
   .work__n {
     grid-row: span 4;
+  }
+  .work__paper {
+    left: 52px;
   }
   .work__nn,
   .work__cluster,

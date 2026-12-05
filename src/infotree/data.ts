@@ -87,7 +87,6 @@ export function buildInfotree(contact: ContactInfo, base = '/', projects: readon
         { title: 'Email', meta: contact.email, href: `mailto:${contact.email}`, kind: 'link', primary: true },
         { title: 'GitHub', meta: 'creed-online', href: 'https://github.com/creed-online', kind: 'link' },
         { title: 'LinkedIn', meta: linkedinHandle, href: contact.linkedin, kind: 'link' },
-        { title: 'ARGOES (live)', meta: 'argoes.app', href: 'https://argoes.app', kind: 'link' },
         // TODO(owner): the mockup also has an X leaf. Add it here once you have a handle, e.g.
         // { title: 'X', meta: '@handle', href: 'https://x.com/handle', kind: 'link' },
         // TODO(owner): drop your resume at public/Resume.pdf (or set CONTACT.cv to another path/URL).

@@ -1,6 +1,7 @@
 import { linkKind, projectUrl } from '../data/links'
 import type { EmbeddedProject } from '../data/projects'
 import { linkNodes } from './projectList'
+import { paperHref } from './work'
 
 const CLOSE_MS = 300
 
@@ -67,6 +68,7 @@ export class EditorialPanel {
   private readonly title: HTMLElement
   private readonly summary: HTMLElement
   private readonly launch: HTMLAnchorElement
+  private readonly paper: HTMLAnchorElement
   private readonly desc: HTMLElement
   private readonly tags: HTMLElement
   private readonly links: HTMLElement
@@ -98,13 +100,14 @@ export class EditorialPanel {
     this.launch = node('a', 'fig-panel__open')
     this.launch.target = '_blank'
     this.launch.rel = 'noopener'
+    this.paper = node('a', 'fig-panel__paper', 'Read the paper →')
     this.summary = node('p', 'fig-panel__summary')
     this.desc = node('p', 'fig-panel__desc')
     this.tags = node('p', 'fig-panel__tags')
     this.links = node('p', 'fig-panel__links')
     const nnHead = node('h3', 'fig-panel__label', 'Nearest neighbours')
     this.nn = node('ul', 'fig-panel__nn')
-    root.append(this.closeButton, this.meta, this.title, this.launch, this.summary, this.desc, this.tags, this.links, nnHead, this.nn)
+    root.append(this.closeButton, this.meta, this.title, this.launch, this.paper, this.summary, this.desc, this.tags, this.links, nnHead, this.nn)
     ;(opts.host ?? document.body).append(root)
     this.root = root
 
@@ -141,6 +144,11 @@ export class EditorialPanel {
     } else {
       this.launch.removeAttribute('href')
     }
+    // The case study, in this tab (projects with a paper only).
+    const paper = item.kind === 'project' ? paperHref(item.id) : null
+    this.paper.hidden = paper === null
+    if (paper) this.paper.href = paper
+    else this.paper.removeAttribute('href')
     this.desc.textContent = item.description
     this.tags.textContent = item.tags.join(' / ')
     const links = linkNodes(item)

@@ -683,3 +683,62 @@
   outline-offset: -1.5px;
   background: var(--fig-rule);
 }
+
+/* "paper →": the case study, next to the card's `i` and under the panel's launch link. */
+.fig1__card.has-paper {
+  max-width: 300px;
+}
+
+.fig1__card.has-paper .fig1__card-meta {
+  margin-right: 66px;
+}
+
+.fig1__card-paper {
+  position: absolute;
+  top: 8px;
+  right: 38px;
+  display: none;
+  height: 24px;
+  padding: 0 6px;
+  border: 1.5px solid var(--fig-ink);
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  line-height: 21px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.fig1__card.has-paper .fig1__card-paper {
+  display: block;
+}
+
+.fig1__card.has-paper.is-tap .fig1__card-paper {
+  right: 8px;
+}
+
+.fig1__card-paper:hover {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.fig-panel__paper {
+  display: block;
+  width: fit-content;
+  margin: -6px 0 18px;
+  font-family: var(--fig-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--fig-ink);
+  text-underline-offset: 3px;
+}
+
+.fig-panel__paper[hidden] {
+  display: none;
+}
+
+.fig-panel__paper:hover {
+  background: #ff2e4d;
+  text-decoration: none;
+}
