@@ -104,15 +104,16 @@ describe('infotree data', () => {
     expect(leaves.find((l) => l.title === 'GitHub')?.href).toBe('https://github.com/creed-online')
   })
 
-  it('omits the CV while none is set, and resolves it against the base when set', () => {
+  it('always shows Resume.pdf: public/Resume.pdf by default, CONTACT.cv when set', () => {
     const base = { email: 'a@b.c', github: 'https://github.com/x', linkedin: 'https://www.linkedin.com/in/y/' }
     const without = buildInfotree(base, '/Portfolio/').flatMap((c) => c.leaves)
-    expect(without.some((l) => l.title === 'CV')).toBe(false)
+    const def = without.find((l) => l.title === 'Resume.pdf')
+    expect(def?.href).toBe('/Portfolio/Resume.pdf')
+    expect(def && leafArrow(def)).toBe('↓')
     const cv = buildInfotree({ ...base, cv: 'cv.pdf' }, '/Portfolio/')
       .flatMap((c) => c.leaves)
-      .find((l) => l.title === 'CV')
+      .find((l) => l.title === 'Resume.pdf')
     expect(cv?.href).toBe('/Portfolio/cv.pdf')
-    expect(cv && leafArrow(cv)).toBe('↓')
     expect(without.find((l) => l.title === 'LinkedIn')?.meta).toBe('y')
   })
 

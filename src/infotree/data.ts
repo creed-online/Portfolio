@@ -24,8 +24,8 @@ export interface InfoCluster {
 }
 
 /**
- * Builds the tree. Email and LinkedIn come from CONTACT (src/config.ts); the CV leaf is added
- * only when `contact.cv` is set, resolved against the site base like the footer does.
+ * Builds the tree. Email and LinkedIn come from CONTACT (src/config.ts). The Resume.pdf leaf is
+ * always shown: it points at `contact.cv` when set, else public/Resume.pdf, resolved against the site base.
  */
 export function buildInfotree(contact: ContactInfo, base = '/'): InfoCluster[] {
   const resolve = (href: string) => (/^[a-z]+:|^\//i.test(href) ? href : base + href)
@@ -61,9 +61,8 @@ export function buildInfotree(contact: ContactInfo, base = '/'): InfoCluster[] {
         { title: 'LinkedIn', meta: linkedinHandle, href: contact.linkedin, kind: 'link' },
         // TODO(owner): the mockup also has an X leaf. Add it here once you have a handle, e.g.
         // { title: 'X', meta: '@handle', href: 'https://x.com/handle', kind: 'link' },
-        ...(contact.cv
-          ? [{ title: 'CV', meta: 'PDF · 1 page', href: resolve(contact.cv), kind: 'link' as const, arrow: '↓' }]
-          : []),
+        // TODO(owner): drop your resume at public/Resume.pdf (or set CONTACT.cv to another path/URL).
+        { title: 'Resume.pdf', meta: 'PDF · 1 page', href: resolve(contact.cv ?? 'Resume.pdf'), kind: 'link', arrow: '↓' },
       ],
     },
   ]
