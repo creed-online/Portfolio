@@ -14,15 +14,15 @@ Synced with [prd.md](prd.md) on 2026-12-05. Speed-first: Claude builds, the owne
 - [x] Dependencies installed: `three`, `@types/three`, `gsap`, `lenis`
 
 ## 🔨 A. Hero engine (Scenes A + B)
-- [ ] `clamp`, seeded RNG, `scrollToProgress` in `src/utils/` **+ tests**
-- [ ] `src/core/`: renderer, camera, resize, DPR cap 2, HMR dispose; full-screen canvas behind HTML
-- [ ] One `Points` system with `aNoise` / `aName` / `aLatent` attributes; 20k desktop / 5k mobile
-- [ ] Custom GLSL: soft glowing points, additive blending
-- [ ] "Varun Kumar Saxena" sampled into points **+ tests** (count, bounds)
-- [ ] `uProgress1` morph: per-particle delay + curl noise swirl
-- [ ] Lenis + ScrollTrigger: 0–30% scroll → denoise; scrolling up re-noises
-- [ ] HUD `t = 1000…0 · seed N`, "scroll to denoise ↓" hint, "new seed" button
-- [ ] Subtitle *AI Full-Stack Engineer* fades in at `t = 0`
+- [x] `clamp`, seeded RNG, `scrollToProgress` in `src/utils/` **+ tests**
+- [x] `src/core/`: renderer, camera, resize, DPR cap 2, HMR dispose; full-screen canvas behind HTML
+- [x] One `Points` system with `aNoise` / `aName` / `aLatent` attributes; 20k desktop / 5k mobile
+- [x] Custom GLSL: soft glowing points, additive blending
+- [x] "Varun Kumar Saxena" sampled into points **+ tests** (count, bounds)
+- [x] `uProgress1` morph: per-particle delay + curl noise swirl
+- [x] Lenis + ScrollTrigger: 0–30% scroll → denoise; scrolling up re-noises
+- [x] HUD `t = 1000…0 · seed N`, "scroll to denoise ↓" hint, "new seed" button
+- [x] Subtitle *AI Full-Stack Engineer* fades in at `t = 0`
 
 ## 🔨 B. Embedding pipeline
 - [ ] `public/data/projects.json`: 8–10 placeholder items (PRD §6 model)
