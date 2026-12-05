@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Playground · portrait</title>
+    <style>
+      body { margin: 0; background: #EFECE6; color: #121212; font-family: 'Inter Variable', system-ui, sans-serif; }
+      main { max-width: 960px; margin: 0 auto; padding: 48px 24px; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
+      #portrait { flex: 1 1 320px; max-width: 420px; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+      .portrait-frame { position: relative; display: block; width: 100%; padding: 0; aspect-ratio: 341 / 519; border: 1.5px solid #121212; background: #EFECE6; overflow: hidden; cursor: pointer; }
+      .portrait-frame:focus-visible { outline: 3px solid #FF2E4D; outline-offset: 3px; }
+      .portrait-tag { position: absolute; left: 12px; top: 12px; background: #EFECE6; border: 1.5px solid #121212; padding: 4px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: .06em; color: #121212; pointer-events: none; }
+      #portrait figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+      .portrait-meta { display: flex; flex-direction: column; gap: 4px; }
+      [data-portrait-hint] { color: #6B675F; }
+      [data-portrait-replay] { min-height: 44px; padding: 0 14px; background: transparent; border: 1.5px solid #121212; color: #121212; font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; cursor: pointer; }
+      .controls { flex: 1 1 260px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; display: flex; flex-direction: column; gap: 12px; }
+      .controls input { width: 100%; accent-color: #FF2E4D; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <figure id="portrait">
+        <button type="button" class="portrait-frame" aria-pressed="false" aria-label="Portrait of Varun Kumar Saxena in a palace doorway, drawn in infrared halftone dots. Press to show the original photo.">
+          <span class="portrait-tag">FIG. 0</span>
+        </button>
+        <figcaption>
+          <span class="portrait-meta"><span data-portrait-status></span><span data-portrait-hint></span></span>
+          <button type="button" data-portrait-replay>↻ Re-run denoise</button>
+        </figcaption>
+      </figure>
+      <div class="controls">
+        <label>progress (scroll-driving test) <input id="progress" type="range" min="0" max="1" step="0.001" value="0" /></label>
+        <span>query: ?p=0.5 freezes progress · ?reduced=1 · ?autoplay=0</span>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
