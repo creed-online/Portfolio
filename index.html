@@ -4,10 +4,40 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Portfolio</title>
+    <meta name="description" content="Varun Kumar Saxena, AI full-stack engineer." />
+    <title>Varun Kumar Saxena · AI Full-Stack Engineer</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div class="hud" aria-live="off">
+      <span class="hud__text" data-hud-text>t = 1000 · seed 42</span>
+      <button class="hud__button" type="button" data-new-seed>new seed</button>
+    </div>
+
+    <main class="content">
+      <section id="hero" class="hero" aria-labelledby="hero-title">
+        <div class="hero__sticky">
+          <h1 id="hero-title" class="visually-hidden">Varun Kumar Saxena</h1>
+          <p class="hero__subtitle" data-hero-subtitle>AI Full-Stack Engineer</p>
+          <p class="hero__hint" data-scroll-hint>scroll to denoise <span aria-hidden="true">↓</span></p>
+        </div>
+      </section>
+
+      <section id="transition" class="section section--transition" aria-labelledby="transition-title">
+        <h2 id="transition-title" class="section__title">From name to latent space</h2>
+        <p class="section__placeholder">The name breaks apart into an embedding of my work.</p>
+      </section>
+
+      <section id="explorer" class="section section--explorer" aria-labelledby="explorer-title">
+        <h2 id="explorer-title" class="section__title">Latent space explorer</h2>
+        <p class="section__placeholder">Projects, skills and tools as points in 3D. Coming soon.</p>
+      </section>
+
+      <section id="about" class="section section--about" aria-labelledby="about-title">
+        <h2 id="about-title" class="section__title">About</h2>
+        <p class="section__placeholder">Bio and contact coming soon.</p>
+      </section>
+    </main>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
