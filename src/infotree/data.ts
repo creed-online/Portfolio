@@ -34,22 +34,16 @@ export function buildInfotree(contact: ContactInfo, base = '/'): InfoCluster[] {
     {
       key: 'A',
       name: 'Education',
-      leaves: [
-        // TODO(owner): placeholders. Fill in your degree, field, university and years, and link the programme page.
-        { title: '[DEGREE], [FIELD]', meta: '[UNIVERSITY] · [YYYY]–[YYYY]', href: '#', kind: 'edu' },
-        // TODO(owner): placeholder. School or diploma, institution and year.
-        { title: '[SCHOOL / DIPLOMA]', meta: '[INSTITUTION] · [YYYY]', href: '#', kind: 'edu' },
-      ],
+      leaves: [{ title: 'B.Tech, Computer Science', meta: 'Jaipur National University · 2024–2028', href: '#', kind: 'edu' }],
     },
     {
       key: 'B',
-      name: 'Certifications',
-      // TODO(owner): placeholders. Each href should be the certificate's public verify URL.
+      name: 'Awards',
+      // TODO(owner): add certifications with verify URLs when available.
       leaves: [
-        { title: '[CERTIFICATION NAME]', meta: '[ISSUER] · [YYYY] · verify', href: '#', kind: 'cert' },
-        { title: '[CERTIFICATION NAME]', meta: '[ISSUER] · [YYYY] · verify', href: '#', kind: 'cert' },
-        { title: '[CERTIFICATION NAME]', meta: '[ISSUER] · [YYYY] · verify', href: '#', kind: 'cert' },
-        { title: '[CERTIFICATION NAME]', meta: '[ISSUER] · [YYYY] · verify', href: '#', kind: 'cert' },
+        { title: 'UiPath Hack-a-Bot — 3rd overall', meta: 'UiPath · 2024 · 1st among first-years', href: '#', kind: 'cert' },
+        { title: 'Smart India Hackathon (internal)', meta: 'Jaipur National University · 2026 · with ARGOES', href: '#', kind: 'cert' },
+        { title: 'Raksh India — Udyam registered', meta: 'Govt. of India · micro-enterprise', href: '#', kind: 'cert' },
       ],
     },
     {
@@ -59,6 +53,7 @@ export function buildInfotree(contact: ContactInfo, base = '/'): InfoCluster[] {
         { title: 'Email', meta: contact.email, href: `mailto:${contact.email}`, kind: 'link', primary: true },
         { title: 'GitHub', meta: 'creed-online', href: 'https://github.com/creed-online', kind: 'link' },
         { title: 'LinkedIn', meta: linkedinHandle, href: contact.linkedin, kind: 'link' },
+        { title: 'ARGOES (live)', meta: 'argoes.app', href: 'https://argoes.app', kind: 'link' },
         // TODO(owner): the mockup also has an X leaf. Add it here once you have a handle, e.g.
         // { title: 'X', meta: '@handle', href: 'https://x.com/handle', kind: 'link' },
         // TODO(owner): drop your resume at public/Resume.pdf (or set CONTACT.cv to another path/URL).
