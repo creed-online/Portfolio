@@ -8,16 +8,23 @@ uniform float uPixelRatio;
 uniform float uSize;      // point size in px at view depth 1
 uniform float uNameScale; // world scale of the unit-width name target
 uniform float uMotion;    // 1 = swirl + shimmer, 0 = reduced motion
+uniform vec3 uNoiseExtent; // half extents of the noise volume (follows the viewport)
 
-attribute vec3 aNoise;
+attribute vec3 aNoise;    // unit cube, scaled by uNoiseExtent
 attribute vec3 aName;
 attribute vec3 aLatent;
 attribute float aRandom;
+attribute float aItem;     // item index, -1 = background star
+attribute vec3 aColor;     // cluster colour (items) or star colour
+attribute float aEmphasis; // 1 normal, >1 highlighted, <1 dimmed (items only)
 
 varying float vName;    // 0 = noise, 1 = name
 varying float vLatent;  // 0..1 toward latent
 varying float vRandom;
 varying float vFlicker;
+varying float vIsItem;
+varying float vEmphasis;
+varying vec3 vColor;
 
 // --- 3D simplex noise (Ashima Arts / Stefan Gustavson, MIT) ---
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -106,32 +113,45 @@ float staggered(float progress, float r) {
 const float PI = 3.141592653589793;
 
 void main() {
+  float isItem = step(0.0, aItem);
   float p1 = staggered(uProgress1, aRandom);
-  float p2 = staggered(uProgress2, fract(aRandom * 7.31));
+  // Items leave a little later than stars so the name scatters before the cloud forms.
+  float p2 = staggered(uProgress2, mix(fract(aRandom * 7.31) * 0.6, 0.4 + fract(aRandom * 7.31) * 0.6, isItem));
 
   vec3 nameTarget = aName * uNameScale;
-  vec3 pos = mix(aNoise, nameTarget, p1);
+  vec3 noiseTarget = aNoise * uNoiseExtent;
+  vec3 pos = mix(noiseTarget, nameTarget, p1);
 
   // Swirl: gentle drift while noisy, strongest mid-flight, zero once settled.
   vec3 flow = flowField(pos, uTime);
   float swirl1 = (1.0 - p1) * (0.25 + 1.6 * p1);
   float swirl2 = sin(PI * p2) * 1.4;
+  // Scene C: an outward impulse from the name's centre before re-forming as the cloud.
+  vec3 outward = normalize(vec3(nameTarget.xy, 0.0) + vec3(0.0, 0.0, aRandom - 0.3) + 1e-4);
+  float scatter = sin(PI * p2) * (1.2 + 2.8 * aRandom) * (1.0 - 0.5 * isItem);
   pos = mix(pos, aLatent, p2);
   pos += flow * uMotion * (swirl1 * (1.0 - p2) + swirl2);
+  pos += outward * scatter * uMotion;
 
-  // Idle shimmer, tiny so the name stays crisp.
+  // Idle shimmer, tiny so the name stays crisp. Settled latent points stay still.
   float phase = aRandom * 6.2831853;
-  pos += uMotion * 0.012 * vec3(sin(uTime * 1.3 + phase), cos(uTime * 1.1 + phase * 1.7), 0.0);
+  pos += uMotion * 0.012 * (1.0 - p2) * vec3(sin(uTime * 1.3 + phase), cos(uTime * 1.1 + phase * 1.7), 0.0);
 
   vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
 
-  float size = uSize * (0.55 + aRandom * 0.9) * mix(0.9, 1.1, p1);
+  // Stars shrink; item knots grow, and grow more when emphasised (2x on hover).
+  float emphasisSize = clamp(aEmphasis, 1.0, 2.0);
+  float latentSize = mix(0.5, 1.9 * emphasisSize, isItem);
+  float size = uSize * (0.55 + aRandom * 0.9) * mix(0.9, 1.1, p1) * mix(1.0, latentSize, p2);
   gl_PointSize = clamp(size * uPixelRatio / max(-mvPosition.z, 0.1), 1.0, 64.0);
 
   vName = p1 * (1.0 - p2);
   vLatent = p2;
   vRandom = aRandom;
+  vIsItem = isItem;
+  vEmphasis = mix(1.0, aEmphasis, p2);
+  vColor = aColor;
   // Noise twinkles; the settled name is steady. No twinkle with reduced motion.
   float flicker = 0.6 + 0.4 * sin(uTime * (1.5 + aRandom * 4.0) + phase * 3.0);
   vFlicker = mix(1.0, mix(flicker, 1.0, p1), uMotion);

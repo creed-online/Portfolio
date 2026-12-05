@@ -1,10 +1,52 @@
-import { HERO_LINES } from '../../config'
+import { HERO_LINES, HERO_LINES_NARROW, NARROW_NAME_WIDTH } from '../../config'
 import { mulberry32 } from '../../utils/random'
 import { samplePointsFromImage, type SampledShape } from './sample'
 
-const FONT_FAMILY = '"Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif'
+/** Space Grotesk (design.md §3) when it is loaded, otherwise a heavy system face. */
+const DISPLAY_FAMILIES = ['Space Grotesk Variable', 'Space Grotesk'] as const
+const FALLBACK_FAMILY = '"Arial Black", "Helvetica Neue", Impact, system-ui, sans-serif'
 const FONT_SIZE = 160
-const LINE_HEIGHT = 1.08
+const LINE_HEIGHT = 1.05
+
+/** Hero lines for a viewport width: three lines on narrow phones (design.md §5). */
+export function nameLinesFor(viewportWidth: number): readonly string[] {
+  return viewportWidth < NARROW_NAME_WIDTH ? HERO_LINES_NARROW : HERO_LINES
+}
+
+/** CSS font shorthand for sampling, preferring a loaded Space Grotesk. Browser only. */
+export function nameFont(fontSize = FONT_SIZE): string {
+  const fonts = typeof document !== 'undefined' ? document.fonts : undefined
+  const family = DISPLAY_FAMILIES.find((f) => fonts?.check(`700 ${fontSize}px "${f}"`) && isLoaded(f))
+  return family ? `700 ${fontSize}px "${family}"` : `900 ${fontSize}px ${FALLBACK_FAMILY}`
+}
+
+/** document.fonts.check() is true for fonts that don't exist at all, so look for a loaded face. */
+function isLoaded(family: string): boolean {
+  let found = false
+  document.fonts.forEach((face) => {
+    if (face.family.replace(/["']/g, '') === family && face.status === 'loaded') found = true
+  })
+  return found
+}
+
+/**
+ * Resolves once Space Grotesk 700 is loaded (true) or it is clearly unavailable (false).
+ * Never blocks first paint: callers sample with the fallback first and resample later.
+ */
+export async function waitForDisplayFont(timeoutMs = 3000): Promise<boolean> {
+  if (typeof document === 'undefined' || !document.fonts) return false
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, timeoutMs))
+  try {
+    await Promise.race([
+      Promise.all(DISPLAY_FAMILIES.map((f) => document.fonts.load(`700 200px "${f}"`))),
+      timeout,
+    ])
+    await Promise.race([document.fonts.ready, timeout])
+  } catch {
+    return false
+  }
+  return DISPLAY_FAMILIES.some(isLoaded)
+}
 
 /** Draw the hero lines (white on transparent) on an offscreen canvas. Browser only. */
 export function drawTextImage(lines: readonly string[], fontSize = FONT_SIZE): ImageData {
@@ -12,7 +54,7 @@ export function drawTextImage(lines: readonly string[], fontSize = FONT_SIZE): I
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) throw new Error('2D canvas not available')
 
-  const font = `900 ${fontSize}px ${FONT_FAMILY}`
+  const font = nameFont(fontSize)
   ctx.font = font
   const pad = Math.ceil(fontSize * 0.1)
   const textW = Math.max(...lines.map((l) => ctx.measureText(l).width))

@@ -44,6 +44,7 @@ export class Engine {
   private lastTime = -1
   private elapsedTime = 0
   private running = false
+  private maxPixelRatio = MAX_PIXEL_RATIO
 
   constructor(options: EngineOptions = {}) {
     this.renderer = new THREE.WebGLRenderer({
@@ -109,6 +110,12 @@ export class Engine {
     return () => this.resizeCallbacks.delete(cb)
   }
 
+  /** Lower (or restore) the pixel-ratio cap, e.g. for adaptive quality. Triggers a resize. */
+  setMaxPixelRatio(max: number): void {
+    this.maxPixelRatio = Math.max(1, max)
+    this.handleResize()
+  }
+
   /** Replace the default `renderer.render(scene, camera)`, e.g. with a composer. Null restores it. */
   setRenderFn(fn: RenderFn | null): void {
     this.renderFn = fn
@@ -160,7 +167,7 @@ export class Engine {
     const h = this.height
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
-    this.renderer.setPixelRatio(cappedPixelRatio(window.devicePixelRatio))
+    this.renderer.setPixelRatio(cappedPixelRatio(window.devicePixelRatio, this.maxPixelRatio))
     this.renderer.setSize(w, h, false)
     for (const cb of this.resizeCallbacks) cb(w, h)
   }
