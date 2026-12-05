@@ -253,6 +253,15 @@ describe('point styles', () => {
     expect([...s.alpha]).toEqual([1, 1, 1])
   })
 
+  it('turns a hovered project infrared, but not hovered skills/tools or the hot match', () => {
+    expect([...pointStyles(items, EMPTY_SEARCH, 0).fill]).toEqual([2, 0, 0])
+    expect([...pointStyles(items, EMPTY_SEARCH, 1).fill]).toEqual([1, 0, 0])
+    const search = { query: 'x', ranked: ['p'], matches: new Set(['p']), best: 'p' }
+    const s = pointStyles(items, search, 0)
+    expect(s.fill[0]).toBe(1)
+    expect(s.hot[0]).toBe(1)
+  })
+
   it('makes exactly one point hot (the best match) and dims non-matches', () => {
     const search = { query: 'x', ranked: ['s', 'p'], matches: new Set(['s', 'p']), best: 's' }
     const s = pointStyles(items, search, -1)

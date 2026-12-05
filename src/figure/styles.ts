@@ -37,7 +37,7 @@ export function searchState(query: string, items: readonly Searchable[]): Search
 
 /** Per-point style attributes, one entry per item in data order (WebGL attributes / SVG). */
 export interface PointStyles {
-  /** 1 = filled ink dot (project), 0 = hollow ring (skill / tool). */
+  /** 1 = filled ink dot (project), 2 = hovered project (infrared fill), 0 = hollow ring (skill / tool). */
   fill: Float32Array
   /** 1 = the infrared best match. */
   hot: Float32Array
@@ -70,7 +70,7 @@ export function pointStyles(
 ): PointStyles {
   items.forEach((it, i) => {
     const hot = search.best === it.id
-    out.fill[i] = it.kind === 'project' ? 1 : 0
+    out.fill[i] = it.kind === 'project' ? (i === hovered && !hot ? 2 : 1) : 0
     out.hot[i] = hot ? 1 : 0
     out.size[i] = dotSize(it.kind, hot, i === hovered)
     out.alpha[i] = search.matches && !search.matches.has(it.id) ? DIM_ALPHA : 1

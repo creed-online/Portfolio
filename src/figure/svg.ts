@@ -65,13 +65,15 @@ export class SVGView implements FigureView {
         const k = size / (DOT_PX.hot + 2 * HOT_RING_PX)
         a.setAttribute('r', String(size / 2 - 1))
         a.setAttribute('fill', PAPER)
+        a.setAttribute('stroke', INK)
         a.setAttribute('stroke-width', '2')
         this.core[i].setAttribute('r', String(10 * k))
         this.core[i].style.display = ''
       } else {
         const filled = s.fill[i] > 0.5
         a.setAttribute('r', String(size / 2 - RING_WIDTH_PX / 2))
-        a.setAttribute('fill', filled ? INK : PAPER)
+        a.setAttribute('fill', s.fill[i] > 1.5 ? INFRARED : filled ? INK : PAPER)
+        a.setAttribute('stroke', s.fill[i] > 1.5 ? INFRARED : INK)
         a.setAttribute('stroke-width', String(RING_WIDTH_PX))
         this.core[i].style.display = 'none'
       }

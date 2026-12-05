@@ -54,6 +54,9 @@ void main() {
     col = mix(col, uHot, disc(d, 9.0 * k));
   } else if (vFill < 0.5) {
     col = mix(col, uPaper, disc(d, outer - uRing));
+  } else if (vFill > 1.5) {
+    // Hovered project: infrared fill.
+    col = uHot;
   }
   float a = disc(d, outer) * vAlpha;
   if (a < 0.01) discard;

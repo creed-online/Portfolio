@@ -17,7 +17,6 @@ export default defineConfig(({ command, isPreview }) => ({
         codeSplitting: {
           groups: [
             { name: 'three', test: /node_modules[\\/]three[\\/]/ },
-            { name: 'motion', test: /node_modules[\\/](gsap|lenis)[\\/]/ },
           ],
         },
       },
