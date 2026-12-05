@@ -7,6 +7,7 @@ import './style.css'
 import { CONTACT, DATA_URL, PORTRAIT_FALLBACK } from './config'
 import { loadEmbeddedData, type EmbeddedData } from './data/projects'
 import { contactLinks, renderContact } from './ui/contact'
+import { initDenoiseHook } from './games/denoise/hook'
 import type { FigureHandle } from './figure'
 import {
   buildWorkRows,
@@ -131,6 +132,7 @@ function wireWorkRows(): void {
 
 function boot(): void {
   initPortraitFallback()
+  initDenoiseHook() // "Denoise me": click the hero name (the game itself loads on demand)
   wireWorkRows()
   watchLatent()
   mountPortraitLazy().catch((err: unknown) => console.error(err))
