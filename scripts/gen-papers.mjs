@@ -18,7 +18,7 @@ for (const paper of PAPERS) {
   const html = renderPaperPage(paper, PAPERS)
   let current = null
   try {
-    current = readFileSync(file, 'utf8')
+    current = readFileSync(file, 'utf8').replace(/\r\n/g, '\n') // CRLF in Windows checkouts
   } catch {
     // missing: written below, or reported as stale with --check
   }

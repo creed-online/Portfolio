@@ -177,7 +177,8 @@ describe('generated pages', () => {
   it('are committed and up to date (run pnpm gen:papers after editing content)', () => {
     expect(Object.keys(pages).sort()).toEqual(IDS.map((id) => `../work/${id}/index.html`).sort())
     for (const p of PAPERS) {
-      expect(pages[`../work/${p.id}/index.html`], `work/${p.id}/index.html is stale`).toBe(renderPaperPage(p, PAPERS))
+      // Line endings may be CRLF in a Windows checkout (core.autocrlf).
+      expect(pages[`../work/${p.id}/index.html`]?.replace(/\r\n/g, '\n'), `work/${p.id}/index.html is stale`).toBe(renderPaperPage(p, PAPERS))
     }
   })
 })
