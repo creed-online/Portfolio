@@ -57,13 +57,13 @@ export function workLeaves(projects: readonly WorkProject[]): InfoLeaf[] {
 }
 
 /**
- * Builds the tree. Email and LinkedIn come from CONTACT (src/config.ts). The Resume.pdf leaf is
+ * Builds the tree. Upwork, Email and LinkedIn come from CONTACT (src/config.ts), each only when set. The Resume.pdf leaf is
  * always shown: it points at `contact.cv` when set, else public/Resume.pdf, resolved against the site base.
  * "D. Work" lists the projects (an empty cluster is dropped).
  */
 export function buildInfotree(contact: ContactInfo, base = '/', projects: readonly WorkProject[] = PROJECTS): InfoCluster[] {
   const resolve = (href: string) => (/^[a-z]+:|^\//i.test(href) ? href : base + href)
-  const linkedinHandle = contact.linkedin.replace(/\/$/, '').split('/').pop() ?? 'LinkedIn'
+  const linkedinHandle = contact.linkedin?.replace(/\/$/, '').split('/').pop() ?? 'LinkedIn'
   const clusters: InfoCluster[] = [
     {
       key: 'A',
@@ -84,9 +84,15 @@ export function buildInfotree(contact: ContactInfo, base = '/', projects: readon
       key: 'C',
       name: 'Elsewhere',
       leaves: [
-        { title: 'Email', meta: contact.email, href: `mailto:${contact.email}`, kind: 'link', primary: true },
+        // The first of Upwork / Email is the primary leaf (the /links page's big button points at it).
+        ...(contact.upwork
+          ? [{ title: 'Upwork', meta: 'Hire me on Upwork', href: contact.upwork, kind: 'link' as const, primary: true }]
+          : []),
+        ...(contact.email
+          ? [{ title: 'Email', meta: contact.email, href: `mailto:${contact.email}`, kind: 'link' as const, primary: !contact.upwork }]
+          : []),
         { title: 'GitHub', meta: 'creed-online', href: 'https://github.com/creed-online', kind: 'link' },
-        { title: 'LinkedIn', meta: linkedinHandle, href: contact.linkedin, kind: 'link' },
+        ...(contact.linkedin ? [{ title: 'LinkedIn', meta: linkedinHandle, href: contact.linkedin, kind: 'link' as const }] : []),
         // TODO(owner): the mockup also has an X leaf. Add it here once you have a handle, e.g.
         // { title: 'X', meta: '@handle', href: 'https://x.com/handle', kind: 'link' },
         // TODO(owner): drop your resume at public/Resume.pdf (or set CONTACT.cv to another path/URL).

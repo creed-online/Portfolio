@@ -1,22 +1,23 @@
 import type { ContactInfo } from '../config'
 
-export type ContactKey = 'email' | 'github' | 'linkedin' | 'cv'
+export type ContactKey = 'upwork' | 'email' | 'github' | 'linkedin' | 'cv'
 export type ContactLinks = Partial<Record<ContactKey, { text: string; href: string }>>
 
 /** Order the footer lists the links in. */
-export const CONTACT_ORDER: readonly ContactKey[] = ['email', 'github', 'linkedin', 'cv']
+export const CONTACT_ORDER: readonly ContactKey[] = ['upwork', 'email', 'github', 'linkedin', 'cv']
 
 /**
  * Display text and href for each footer link. Relative paths resolve against the site base.
- * `cv` is only present when a CV path is configured.
+ * Each link is only present when its value is configured (the Upwork build has no email or LinkedIn).
  */
 export function contactLinks(contact: ContactInfo, base = '/'): ContactLinks {
   const strip = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
   const resolve = (href: string) => (/^[a-z]+:|^\//i.test(href) ? href : base + href)
   return {
-    email: { text: contact.email, href: `mailto:${contact.email}` },
+    ...(contact.upwork ? { upwork: { text: 'Hire me on Upwork', href: contact.upwork } } : {}),
+    ...(contact.email ? { email: { text: contact.email, href: `mailto:${contact.email}` } } : {}),
     github: { text: strip(contact.github), href: contact.github },
-    linkedin: { text: 'LinkedIn', href: contact.linkedin },
+    ...(contact.linkedin ? { linkedin: { text: 'LinkedIn', href: contact.linkedin } } : {}),
     ...(contact.cv ? { cv: { text: 'CV (PDF)', href: resolve(contact.cv) } } : {}),
   }
 }

@@ -23,7 +23,7 @@ describe('contactLinks', () => {
   })
 
   it('lists keys in footer order and keeps the configured github link', () => {
-    expect(CONTACT_ORDER).toEqual(['email', 'github', 'linkedin', 'cv'])
+    expect(CONTACT_ORDER).toEqual(['upwork', 'email', 'github', 'linkedin', 'cv'])
     expect(contactLinks(CONTACT).github).toEqual({ text: 'github.com/creed-online', href: 'https://github.com/creed-online' })
   })
 })
