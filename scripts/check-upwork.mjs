@@ -10,10 +10,15 @@ import { inflateSync } from 'node:zlib'
 export const PATTERNS = [
   /mailto:[a-z0-9]/i,
   /tel:\+?\d/i,
-  /linkedin\.com/i,
-  /[a-z0-9._%+-]+@(gmail|newzenalpha|outlook|yahoo|hotmail)\.[a-z]{2,}/i,
+  /[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/i,
   /varunkumarsaxena26/i,
-  /9571788002/,
+  /9\D{0,2}5\D{0,2}7\D{0,2}1\D{0,2}7\D{0,2}8\D{0,2}8\D{0,2}0\D{0,2}0\D{0,2}2/,
+  /linkedin\.com|lnkd\.in/i,
+  /(?<![a-z0-9.-])(x|twitter)\.com\//i,
+  /instagram\.com|facebook\.com|fb\.me\//i,
+  /wa\.me\/|api\.whatsapp\.com|chat\.whatsapp\.com/i,
+  /(?<![a-z0-9.-])t\.me\/|telegram\.me/i,
+  /calendly\.com|cal\.com\//i,
 ]
 
 /** Text of a file; for a PDF, every Flate stream is inflated too (link URIs and page text live there). */

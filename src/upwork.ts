@@ -15,14 +15,23 @@ export const UPWORK_PROFILE = 'https://www.upwork.com/freelancers/~014df12f77dbd
 /** Files in public/ that are not copied into the Upwork build (the full resume has my phone number). */
 export const UPWORK_SKIP_PUBLIC: readonly string[] = ['Resume.pdf']
 
-/** Text that must never appear anywhere in the Upwork build. */
+/**
+ * Text that must never appear anywhere in the Upwork build: email addresses (any domain), mailto/tel
+ * links, my phone number written any way, and social or chat links a client could reach me on.
+ * Keep in sync with PATTERNS in scripts/check-upwork.mjs (a test checks they match).
+ */
 export const FORBIDDEN_IN_UPWORK: readonly RegExp[] = [
   /mailto:[a-z0-9]/i,
   /tel:\+?\d/i,
-  /linkedin\.com/i,
-  /[a-z0-9._%+-]+@(gmail|newzenalpha|outlook|yahoo|hotmail)\.[a-z]{2,}/i,
+  /[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/i,
   /varunkumarsaxena26/i,
-  /9571788002/,
+  /9\D{0,2}5\D{0,2}7\D{0,2}1\D{0,2}7\D{0,2}8\D{0,2}8\D{0,2}0\D{0,2}0\D{0,2}2/,
+  /linkedin\.com|lnkd\.in/i,
+  /(?<![a-z0-9.-])(x|twitter)\.com\//i,
+  /instagram\.com|facebook\.com|fb\.me\//i,
+  /wa\.me\/|api\.whatsapp\.com|chat\.whatsapp\.com/i,
+  /(?<![a-z0-9.-])t\.me\/|telegram\.me/i,
+  /calendly\.com|cal\.com\//i,
 ]
 
 /** Returns the forbidden patterns found in `text` (empty when it is clean). */
@@ -55,6 +64,13 @@ export function upworkHtml(html: string, upworkUrl: string): string {
   )
   // Comments may mention the email address or how the footer mirrors it.
   out = out.replace(/<!--[\s\S]*?-->/g, (c) => (findContactDetails(c).length ? '' : c))
+  // A canonical link next to noindex sends mixed signals, and both it and og:url lead to the main
+  // site (which has my email): drop the canonical, point og:url at the Upwork copy.
+  out = out.replace(/\s*<link rel="canonical"[^>]*>/i, '')
+  out = out.replace(
+    /(<meta property="og:url" content="https:\/\/varunkumarsaxena\.tech\/)(?!upwork\/)/i,
+    '$1upwork/',
+  )
   if (!out.includes('name="robots"')) out = out.replace(/<head>/i, `<head>\n    ${NOINDEX}`)
   const left = findContactDetails(out)
   if (left.length) throw new Error(`Upwork build: contact details left in the HTML (${left.join(', ')})`)

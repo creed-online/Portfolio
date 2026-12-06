@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import indexHtml from '../index.html?raw'
 import linksHtml from '../links/index.html?raw'
-import argoesHtml from '../work/argoes/index.html?raw'
-import hireturantHtml from '../work/hireturant/index.html?raw'
-import spok1Html from '../work/spok1/index.html?raw'
 import { CONTACT, CONTACT_FULL, CONTACT_UPWORK, IS_UPWORK } from '../src/config'
 import { buildInfotree } from '../src/infotree/data'
 import { contactLinks } from '../src/ui/contact'
 import { UPWORK_PROFILE, UPWORK_SKIP_PUBLIC, findContactDetails, upworkHtml } from '../src/upwork'
+
+/** Every case-study page (work/<id>/index.html). */
+const WORK_PAGES = import.meta.glob<string>('../work/*/index.html', { query: '?raw', import: 'default', eager: true })
 
 // Tests that read files from disk (the resume PDFs, the build check) are in upwork-build.test.mjs.
 
@@ -73,9 +73,42 @@ describe('Upwork copy: HTML', () => {
     expect(out).not.toContain('Email me')
   })
 
-  it('case-study pages are clean after the transform', () => {
-    for (const html of [argoesHtml, spok1Html, hireturantHtml]) {
+  it('every case-study page is clean after the transform', () => {
+    expect(Object.keys(WORK_PAGES).length).toBeGreaterThanOrEqual(5)
+    for (const html of Object.values(WORK_PAGES)) {
       expect(findContactDetails(upworkHtml(html, UPWORK_PROFILE))).toEqual([])
+    }
+  })
+
+  it('drops the canonical link and points og:url at the Upwork copy', () => {
+    const out = upworkHtml(indexHtml, UPWORK_PROFILE)
+    expect(out).not.toMatch(/rel="canonical"/)
+    expect(out).toContain('<meta property="og:url" content="https://varunkumarsaxena.tech/upwork/" />')
+    const page = upworkHtml(Object.values(WORK_PAGES)[0], UPWORK_PROFILE)
+    expect(page).toMatch(/og:url" content="https:\/\/varunkumarsaxena\.tech\/upwork\/work\//)
+  })
+
+  it('catches emails at any domain, spaced phone numbers and social or chat links', () => {
+    for (const leak of [
+      'hello@varunkumarsaxena.tech',
+      'me@example.co.in',
+      '+91 95717 88002',
+      '957-178-8002',
+      'https://lnkd.in/abc',
+      'https://x.com/handle',
+      'https://twitter.com/handle',
+      'https://www.instagram.com/handle',
+      'https://wa.me/919999999999',
+      'https://t.me/handle',
+      'https://calendly.com/me',
+    ]) {
+      expect(findContactDetails(leak), leak).not.toEqual([])
+    }
+  })
+
+  it('does not flag ordinary project text', () => {
+    for (const ok of ['WhatsApp Business API', 'https://github.com/creed-online', 'box.com/files', 'argoes.app', 'v1.2.3', '@fontsource/inter']) {
+      expect(findContactDetails(ok), ok).toEqual([])
     }
   })
 
