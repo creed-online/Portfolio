@@ -368,6 +368,7 @@ a:hover {
   overflow: hidden;
 }
 .portrait__fallback {
+  pointer-events: none; /* the frame button must be the event target (exact lens under tilt) */
   /* Sits under the portrait module's layers (they are prepended to the frame). */
   z-index: -1;
   position: absolute;

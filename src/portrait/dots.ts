@@ -1,6 +1,8 @@
 // Coarse dot grid (public/portrait/portrait-dots.json, written by scripts/halftone.py) and the
 // per-dot noise each dot flies in from. Pure: no DOM, no three.js.
 
+import { depthFromSize } from './depth'
+
 /** On-disk format. rows[r][c] is a hex level 0-15 (0 = no dot); odd rows shift half a cell. */
 export interface DotsFile {
   cols: number
@@ -19,6 +21,8 @@ export interface DotGrid {
   targets: Float32Array
   /** Dot diameters as a fraction of the frame width. */
   sizes: Float32Array
+  /** Relief z per dot (frame widths): brighter / larger = nearer. See depth.ts. */
+  depths: Float32Array
 }
 
 /** Diameter of a level-`lvl` dot as a fraction of the frame width (matches the mockup). */
@@ -49,7 +53,11 @@ export function parseDots(file: DotsFile): DotGrid {
     targets[i * 2 + 1] = ys[i]
   }
   const [w, h] = file.aspect
-  return { count, aspect: w > 0 && h > 0 ? w / h : cols / hr, targets, sizes: Float32Array.from(ds) }
+  const sizes = Float32Array.from(ds)
+  const maxSize = dotDiameter(15, cols)
+  const depths = new Float32Array(count)
+  for (let i = 0; i < count; i++) depths[i] = depthFromSize(sizes[i], maxSize)
+  return { count, aspect: w > 0 && h > 0 ? w / h : cols / hr, targets, sizes, depths }
 }
 
 /** Small, fast, seedable PRNG (same algorithm as src/utils/random; kept local so this module stands alone). */
