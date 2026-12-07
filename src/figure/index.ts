@@ -21,6 +21,8 @@ import {
   canFly,
   copyPose,
   FLY_LABEL,
+  tourButton,
+  tourStart,
   flightPose,
   legDone,
   pathStops,
@@ -83,6 +85,8 @@ export interface FigureOptions {
    * step with the mode and hides it when it falls back to the 2D SVG scatter.
    */
   flattenButton?: HTMLButtonElement | null
+  /** The header "Fly through" button: starts a guided tour from the first project. */
+  flyButton?: HTMLButtonElement | null
   /** The figure's <figcaption>: becomes "Fig. 1b. You, embedded. Nearest: ..." while a sentence is placed. */
   caption?: HTMLElement | null
 }
@@ -773,7 +777,42 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   // ---------- 3D / flat ----------
+  function syncFlyButton(): void {
+    const b = opts.flyButton
+    if (!b) return
+    const st = tourButton(view.kind === 'webgl', vm.busy, !!flight && !flight.exiting)
+    b.hidden = st.hidden
+    if (b.textContent !== st.label) b.textContent = st.label
+    b.setAttribute('aria-pressed', String(st.pressed))
+    if (st.disabled) {
+      b.setAttribute('aria-disabled', 'true')
+      b.title = BUSY_TITLE
+    } else {
+      b.removeAttribute('aria-disabled')
+      b.removeAttribute('title')
+    }
+  }
+
+  function onFlyClick(): void {
+    if (flight && !flight.exiting) {
+      exitFlight()
+      status.textContent = 'Left the fly-through.'
+      return
+    }
+    if (vm.busy) {
+      status.textContent = BUSY_TITLE + '.'
+      return
+    }
+    startFlight(tourStart(items))
+    if (flight && !reduced) {
+      // From the header it is a tour: advance on its own (the bar's auto button pauses it).
+      flight.auto = true
+      renderStop()
+    }
+  }
+
   function syncFlattenButton(): void {
+    syncFlyButton()
     const b = opts.flattenButton
     if (!b) return
     const st = vm.button()
@@ -1226,6 +1265,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     touch()
     visitFocus(items[i].id)
     renderStop()
+    syncFlyButton()
     markDirty()
   }
 
@@ -1264,6 +1304,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     flightEl.hidden = true
     root.classList.remove('is-flying')
     measureFlight()
+    queueMicrotask(syncFlyButton)
     if (instant || reduced || view.kind !== 'webgl') {
       flight = null
       view.setFlight(null)
@@ -1618,6 +1659,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   flightEl.addEventListener('click', onFlightClick)
   youRemove.addEventListener('click', removeYou)
   opts.flattenButton?.addEventListener('click', onFlattenClick)
+  opts.flyButton?.addEventListener('click', onFlyClick)
   syncFlattenButton()
   flyButtons.forEach((b) => (b.hidden = view.kind !== 'webgl'))
   const fontsReady = document.fonts?.ready
@@ -1801,6 +1843,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       embedSeq++
       if (you) setCaption(null)
       opts.flattenButton?.removeEventListener('click', onFlattenClick)
+      opts.flyButton?.removeEventListener('click', onFlyClick)
       ro?.disconnect()
       io?.disconnect()
       input.removeEventListener('input', onInput)

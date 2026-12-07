@@ -177,3 +177,24 @@ export function shouldAdvance(auto: boolean, dwell: number, at: number, total: n
 export function canFly(webgl: boolean, gameBusy: boolean): boolean {
   return webgl && !gameBusy
 }
+
+/** Where the header "Fly through" button starts the tour: the first project in data order (else the first item). */
+export function tourStart(items: readonly PathItem[]): number {
+  const i = items.findIndex((it) => it.kind === 'project')
+  return items.length ? Math.max(0, i) : -1
+}
+
+export interface TourButtonState {
+  hidden: boolean
+  label: string
+  pressed: boolean
+  /** Shown but aria-disabled (a game is running); the title says why. */
+  disabled: boolean
+}
+
+/** The header button: hidden without WebGL, "End fly-through" while flying, disabled during a game. */
+export function tourButton(webgl: boolean, gameBusy: boolean, flying: boolean): TourButtonState {
+  if (!webgl) return { hidden: true, label: `${FLY_LABEL}`, pressed: false, disabled: false }
+  if (flying) return { hidden: false, label: 'End fly-through', pressed: true, disabled: false }
+  return { hidden: false, label: `✈︎ ${FLY_LABEL}`, pressed: false, disabled: gameBusy }
+}
