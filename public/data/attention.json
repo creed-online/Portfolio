@@ -1,0 +1,118 @@
+{
+  "meta": {
+    "model": "sentence-transformers/all-MiniLM-L6-v2",
+    "source": "computed",
+    "note": "cosine similarity of the phrase embedding with each item's stored embedding",
+    "generatedAt": "2026-12-07T18:51:35+00:00"
+  },
+  "phrases": [
+    {
+      "id": "products",
+      "text": "three AI products",
+      "top": [
+        {
+          "id": "ai-guardrails",
+          "score": 0.374
+        },
+        {
+          "id": "hireturant",
+          "score": 0.331
+        },
+        {
+          "id": "argoes",
+          "score": 0.33
+        }
+      ]
+    },
+    {
+      "id": "raksh",
+      "text": "ran the tech and business side of Raksh India",
+      "top": [
+        {
+          "id": "raksh-india-portal",
+          "score": 0.535
+        },
+        {
+          "id": "hireturant",
+          "score": 0.147
+        },
+        {
+          "id": "corp-project-manager",
+          "score": 0.139
+        }
+      ]
+    },
+    {
+      "id": "shopify",
+      "text": "Shopify store and B2B outreach",
+      "top": [
+        {
+          "id": "raksh-india-portal",
+          "score": 0.489
+        },
+        {
+          "id": "argoes",
+          "score": 0.298
+        },
+        {
+          "id": "azure",
+          "score": 0.254
+        }
+      ]
+    },
+    {
+      "id": "autonomy",
+      "text": "systems that run on their own",
+      "top": [
+        {
+          "id": "spok1",
+          "score": 0.328
+        },
+        {
+          "id": "azure",
+          "score": 0.256
+        },
+        {
+          "id": "argoes",
+          "score": 0.254
+        }
+      ]
+    },
+    {
+      "id": "guardrails",
+      "text": "with guardrails",
+      "top": [
+        {
+          "id": "ai-guardrails",
+          "score": 0.424
+        },
+        {
+          "id": "argoes",
+          "score": 0.203
+        },
+        {
+          "id": "threejs",
+          "score": 0.133
+        }
+      ]
+    },
+    {
+      "id": "pair",
+      "text": "spok1 and ARGOES",
+      "top": [
+        {
+          "id": "spok1",
+          "score": 0.407
+        },
+        {
+          "id": "argoes",
+          "score": 0.383
+        },
+        {
+          "id": "llm-apis",
+          "score": 0.219
+        }
+      ]
+    }
+  ]
+}

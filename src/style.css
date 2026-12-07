@@ -1131,3 +1131,73 @@ a:hover {
 .play-nn[aria-disabled='true']:focus-visible {
   background: transparent;
 }
+
+/* ---- Attention threads (src/attention): About phrases -> related rows and dots ---- */
+.attn {
+  text-decoration: underline dotted 1px rgba(18, 18, 18, 0.35);
+  text-underline-offset: 0.18em;
+  cursor: default;
+  outline-offset: 3px;
+}
+.attn.is-active {
+  text-decoration: underline solid 2px var(--infrared);
+}
+.work__row.is-attended {
+  background: var(--row-hover);
+}
+.attn-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 70;
+  pointer-events: none;
+  overflow: visible;
+}
+.attn__arc {
+  fill: none;
+  stroke: var(--infrared);
+  stroke-width: calc(var(--w, 1) * 1px);
+  stroke-opacity: var(--o, 0.6);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.attn-layer.is-drawn .attn__arc {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.4s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.attn__arrow,
+.attn__ring {
+  fill: var(--infrared);
+  fill-opacity: var(--o, 0.6);
+  opacity: 0;
+}
+.attn__label {
+  font: 500 10px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  fill: var(--infrared);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3px;
+  opacity: 0;
+}
+.attn-layer.is-drawn .attn__arrow,
+.attn-layer.is-drawn .attn__ring,
+.attn-layer.is-drawn .attn__label {
+  opacity: 1;
+  transition: opacity 0.2s ease 0.3s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .attn-layer.is-drawn .attn__arc,
+  .attn-layer.is-drawn .attn__arrow,
+  .attn-layer.is-drawn .attn__ring,
+  .attn-layer.is-drawn .attn__label {
+    transition: none;
+  }
+}
+@media print {
+  .attn-layer {
+    display: none;
+  }
+}
