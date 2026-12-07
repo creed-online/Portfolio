@@ -14,7 +14,7 @@ import { allocSegment, connector, nearestCorner, type Segment } from './connecto
 import { markNudgeSeen, nudgeSeen, shouldNudge, type NudgeEvent } from './nudge'
 import { allocLabels, layoutLabels, MODE_CLUSTER, type Rect } from './labels'
 import { nearestNeighbours } from './neighbours'
-import { depthOrder, edgeLabelPose, labelDepthVisible, type EdgePose } from './orbit'
+import { depthOrder, edgeLabelPose, labelDepthVisible, rotatedRect, type EdgePose } from './orbit'
 import { BUSY_TITLE, ViewMode } from './mode'
 import { damp, swayYaw, type Rotation } from './rotation'
 import {
@@ -255,6 +255,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const styles = allocStyles(n)
   let order: number[] = []
   const shown: Rotation = { yaw: 0, pitch: 0 }
+  let edgeXSize = { w: 0, h: 0 }
+  let edgeYSize = { w: 0, h: 0 }
   let lastAxisW = 0
   let lastAxisH = 0
   let swayWeight = 0
@@ -290,7 +292,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const lastFade = new Float32Array(L.n).fill(NaN)
   const placeOrder: number[] = []
   const zRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
-  let reservedAll: Rect[] = [zRect]
+  const edgeXRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
+  const edgeYRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
+  let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect]
   const lastX = new Float32Array(L.n).fill(NaN)
   const lastY = new Float32Array(L.n).fill(NaN)
   const lastVis = new Uint8Array(L.n).fill(2)
@@ -479,11 +483,24 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     }
   }
 
-  function placeEdge(el: HTMLElement, c: { op: string; tf: string; flip: boolean }, anchor: Parameters<typeof edgeLabelPose>[0], name: string, opacity: number): void {
+  function placeEdge(
+    el: HTMLElement,
+    c: { op: string; tf: string; flip: boolean },
+    anchor: Parameters<typeof edgeLabelPose>[0],
+    name: string,
+    opacity: number,
+    size: { w: number; h: number },
+    rect: Rect,
+  ): void {
     if (opacity <= 0.02 || !edgeLabelPose(anchor, EDGE_LABEL_OFFSET_PX, edgePose)) {
       setOpacity(el, c, 0)
+      // Hidden label: its reserved rect collapses so it blocks nothing.
+      rect.x = rect.y = -1000
+      rect.w = rect.h = 0
       return
     }
+    // The label is centred on (x, y) and turned, so reserve its rotated bounds.
+    rotatedRect(edgePose.x, edgePose.y, size.w, size.h, edgePose.deg, rect)
     if (c.flip !== edgePose.flipped) {
       c.flip = edgePose.flipped
       el.textContent = c.flip ? `← ${name}` : `${name} →`
@@ -504,8 +521,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       axisX.style.opacity = fixed
       axisY.style.opacity = fixed
     }
-    placeEdge(edgeX, axisCache.ex, view.edges.x, 'UMAP-1', depth)
-    placeEdge(edgeY, axisCache.ey, view.edges.y, 'UMAP-2', depth)
+    placeEdge(edgeX, axisCache.ex, view.edges.x, 'UMAP-1', depth, edgeXSize, edgeXRect)
+    placeEdge(edgeY, axisCache.ey, view.edges.y, 'UMAP-2', depth, edgeYSize, edgeYRect)
     const p = view.zAxis
     const show = depth > 0.05 && p.x === p.x
     setOpacity(axisZ, axisCache.z, show ? depth : 0)
@@ -526,6 +543,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function measureAxes(): void {
+    edgeXSize = { w: edgeX.offsetWidth, h: edgeX.offsetHeight }
+    edgeYSize = { w: edgeY.offsetWidth, h: edgeY.offsetHeight }
     lastAxisW = axisZ.offsetWidth
     lastAxisH = axisZ.offsetHeight
   }
@@ -948,7 +967,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (result) boxes.push(...(result.classList.contains('nn-result--end') ? [result] : Array.from(result.children)))
     measureAxes()
     reserved = boxes.map(rel)
-    reservedAll = [...reserved, zRect]
+    reservedAll = [...reserved, zRect, edgeXRect, edgeYRect]
     markDirty()
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)

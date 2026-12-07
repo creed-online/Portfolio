@@ -207,3 +207,17 @@ export function edgeLabelPose(a: EdgeAnchor, offsetPx: number, out: EdgePose): b
 export function labelDepthVisible(fade: number, forced: boolean, cues: boolean): boolean {
   return !cues || forced || fade >= LABEL_MIN_FADE
 }
+
+/**
+ * Axis-aligned bounds, in place, of a `w` x `h` box centred on (cx, cy) and turned by `deg`.
+ * Used to keep placed labels off a rotated axis label.
+ */
+export function rotatedRect(cx: number, cy: number, w: number, h: number, deg: number, out: { x: number; y: number; w: number; h: number }): void {
+  const r = (deg * Math.PI) / 180
+  const c = Math.abs(Math.cos(r))
+  const s = Math.abs(Math.sin(r))
+  out.w = w * c + h * s
+  out.h = w * s + h * c
+  out.x = cx - out.w / 2
+  out.y = cy - out.h / 2
+}

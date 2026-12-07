@@ -20,10 +20,12 @@ import {
   orbitDrag,
   orbitToward,
   releaseVelocity,
+  rotatedRect,
   trackVelocity,
   wrapAngle,
 } from '../src/figure/orbit'
 import { DEG } from '../src/figure/rotation'
+import { allocLabels, layoutLabels } from '../src/figure/labels'
 
 describe('orbit drag', () => {
   it('has unlimited yaw and a ±60° pitch clamp', () => {
@@ -223,5 +225,42 @@ describe('edge labels', () => {
   it('hides when off screen or seen end-on', () => {
     expect(edgeLabelPose({ x: NaN, y: 0, dx: 5, dy: 5, ox: 0, oy: 1 }, 10, pose)).toBe(false)
     expect(edgeLabelPose({ x: 5, y: 5, dx: 0.2, dy: 0.1, ox: 0, oy: 1 }, 10, pose)).toBe(false)
+  })
+})
+
+describe('edge label reservation', () => {
+  it('bounds a turned label by |w cos|+|h sin| by |w sin|+|h cos|, centred', () => {
+    const r = { x: 0, y: 0, w: 0, h: 0 }
+    rotatedRect(100, 50, 60, 12, 0, r)
+    expect(r).toEqual({ x: 70, y: 44, w: 60, h: 12 })
+    rotatedRect(100, 50, 60, 12, -90, r)
+    expect(r.w).toBeCloseTo(12)
+    expect(r.h).toBeCloseTo(60)
+    expect(r.x).toBeCloseTo(94)
+    expect(r.y).toBeCloseTo(20)
+    rotatedRect(0, 0, 10, 10, 45, r)
+    expect(r.w).toBeCloseTo(14.142, 2)
+  })
+
+  it('keeps project labels off the rect in 3D, and lets them sit there once it collapses (flat)', () => {
+    const place = (reserved: { x: number; y: number; w: number; h: number }) => {
+      const L = allocLabels(1)
+      L.x[0] = 100
+      L.y[0] = 50
+      L.r[0] = 4
+      L.w[0] = 60
+      L.h[0] = 14
+      layoutLabels(L, [0], 400, 200, [reserved], null)
+      return L
+    }
+    const rect = { x: 0, y: 0, w: 0, h: 0 }
+    rotatedRect(125, 50, 60, 12, 0, rect) // 3D: right where the dot's label wants to go
+    const blocked = place(rect)
+    expect(blocked.visible[0] === 0 || blocked.side[0] === -1).toBe(true)
+    expect(blocked.visible[0] === 0 || blocked.left[0] + blocked.w[0] <= rect.x - 1).toBe(true)
+    // Flat: the figure collapses the rect, so the label takes its usual spot to the right.
+    const flat = place({ x: -1000, y: -1000, w: 0, h: 0 })
+    expect(flat.visible[0]).toBe(1)
+    expect(flat.side[0]).toBe(1)
   })
 })
