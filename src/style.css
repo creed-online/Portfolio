@@ -770,7 +770,7 @@ a:hover {
   font-size: 15px;
   color: var(--muted);
 }
-.contrib__caption {
+.contrib__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -778,6 +778,14 @@ a:hover {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--rule);
+}
+.contrib__caption {
+  flex: 1 1 0;
+  min-width: 260px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 24px;
   font: 400 11px/1.4 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.08em;

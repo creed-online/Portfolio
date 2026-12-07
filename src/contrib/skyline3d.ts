@@ -48,18 +48,6 @@ export interface Skyline {
   dispose(): void
 }
 
-/** True when this browser can make a WebGL context (checked on a throwaway canvas). */
-export function webglAvailable(): boolean {
-  try {
-    const c = document.createElement('canvas')
-    const gl = c.getContext('webgl2') ?? c.getContext('webgl')
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    return !!gl
-  } catch {
-    return false
-  }
-}
-
 function labelTexture(text: string): CanvasTexture {
   const c = document.createElement('canvas')
   c.width = 128
@@ -109,7 +97,7 @@ export function createSkyline(
   let visible = true
   let disposed = false
   const disposables: { dispose(): void }[] = []
-  const start = performance.now()
+  let swayStart = performance.now() // the sway restarts from 0 after a drag, so it never snaps
 
   const clearWorld = () => {
     world.clear()
@@ -200,7 +188,7 @@ export function createSkyline(
   const loop = () => {
     raf = 0
     if (disposed || !visible || opts.reducedMotion) return
-    sway = swayOffset((performance.now() - start) / 1000)
+    sway = swayOffset((performance.now() - swayStart) / 1000)
     render()
     raf = requestAnimationFrame(loop)
   }
@@ -239,7 +227,8 @@ export function createSkyline(
   }
   const onUp = () => {
     if (dragging?.moved) {
-      sway = 0 // the sway resumes around the new resting view
+      sway = 0
+      swayStart = performance.now() // resume from phase 0 (offset 0) around the new resting view
     }
     dragging = null
     kick()

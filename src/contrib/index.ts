@@ -3,8 +3,9 @@
  * Fetches when the section comes near the viewport, then again every 10 minutes while the tab is
  * visible, so the graph follows new commits without a reload. Falls back to a link if the API fails.
  */
-import { CONTRIB_API, GITHUB_PROFILE, contribCaption, contribSvg, parseContributions, type ContribData } from './data'
-import { readMode, writeMode, type Mode, type PrefStorage } from './skyline'
+import { CONTRIB_API, GITHUB_PROFILE, contribCaption, contribSvg, parseContributions } from './data'
+import { createModeController } from './mode'
+import type { PrefStorage } from './skyline'
 
 function storage(): PrefStorage | null {
   try {
@@ -52,77 +53,47 @@ export function mountContrib(root: HTMLElement): void {
   if (!graph) return
   let last = 0
   let shown = false
-  let latest: ContribData | null = null
-  let mode: Mode = '2d'
-  let sky: import('./skyline3d').Skyline | null = null
-  let switching = 0
 
   const setReadout = (text: string) => {
     if (readout) readout.textContent = text
   }
 
-  const syncToggle = () => {
-    if (!toggle) return
-    const on = mode === '3d'
-    toggle.setAttribute('aria-pressed', String(on))
-    toggle.setAttribute('aria-label', on ? 'Showing the 3D skyline. Switch back to the flat 2D graph' : 'Show the contribution graph as a 3D skyline')
-  }
-
-  /** Switches the view. three.js is imported only here, the first time 3D is wanted. */
-  const setMode = async (next: Mode) => {
-    const ticket = ++switching
-    mode = next
-    syncToggle()
-    setReadout('')
-    if (next === '2d') {
-      sky?.dispose()
-      sky = null
-      if (host) host.hidden = true
-      graph.hidden = false
-      return
-    }
-    if (!host || !latest) return // shows up when the first data arrives
-    try {
-      const m = await import('./skyline3d')
-      if (ticket !== switching || sky) return // the user already switched again
-      sky = m.createSkyline(host, latest, {
+  let skyModule: typeof import('./skyline3d') | null = null
+  const modes = createModeController({
+    storage: storage(),
+    webgl: () => !!toggle && !!host && hasWebgl(),
+    // three.js is imported only here, the first time 3D is wanted.
+    load: async () => {
+      skyModule = await import('./skyline3d')
+    },
+    create: (data) =>
+      skyModule!.createSkyline(host!, data, {
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         onHover: setReadout,
-      })
-      host.hidden = false
-      graph.hidden = true
-    } catch (err) {
-      console.error(err)
-      mode = '2d'
-      sky?.dispose()
-      sky = null
-      syncToggle()
-      if (toggle) toggle.hidden = true
-      host.hidden = true
-      graph.hidden = false
-    }
-  }
-
-  if (toggle && host && hasWebgl()) {
-    toggle.hidden = false
-    mode = readMode(storage())
-    syncToggle()
-    toggle.addEventListener('click', () => {
-      const next: Mode = mode === '3d' ? '2d' : '3d'
-      writeMode(storage(), next)
-      void setMode(next)
-    })
-  }
+      }),
+    ui: {
+      setToggle: ({ visible, pressed }) => {
+        if (!toggle) return
+        toggle.hidden = !visible
+        toggle.setAttribute('aria-pressed', String(pressed))
+      },
+      showView: (m) => {
+        if (host) host.hidden = m !== '3d'
+        graph.hidden = m === '3d'
+      },
+      clearReadout: () => setReadout(''),
+    },
+    onError: (err) => console.error(err),
+  })
+  toggle?.addEventListener('click', () => modes.toggle())
 
   const refresh = async () => {
     last = Date.now()
     root.setAttribute('aria-busy', 'true')
     try {
       const data = await load()
-      latest = data
       graph.innerHTML = contribSvg(data)
-      if (sky) sky.update(data)
-      else if (mode === '3d' && !host?.querySelector('canvas')) void setMode('3d')
+      modes.onData(data)
       if (total) total.textContent = contribCaption(data.total)
       if (status) {
         const t = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -157,6 +128,7 @@ export function mountContrib(root: HTMLElement): void {
   })
 
   const start = () => {
+    modes.start() // the WebGL check waits until the section is near the viewport
     void refresh()
     setInterval(() => {
       if (document.visibilityState === 'visible') void refresh()

@@ -182,7 +182,9 @@ describe('skyline: page markup', () => {
     const btn = indexHtml.match(/<button[^>]*data-contrib-toggle[^>]*>/)?.[0] ?? ''
     expect(btn).toContain('hidden')
     expect(btn).toContain('aria-pressed="false"')
-    expect(btn).toContain('aria-label=')
+    expect(btn).toContain('aria-label="2D / 3D view"')
+    expect(btn).not.toContain('<span')
+    expect(indexHtml).not.toMatch(/<figcaption[^>]*>\s*<button/)
     expect(indexHtml).toContain('data-contrib-3d')
   })
 })
