@@ -1150,7 +1150,7 @@ a:hover {
   inset: 0;
   width: 100vw;
   height: 100vh;
-  z-index: 70;
+  z-index: 55;
   pointer-events: none;
   overflow: visible;
 }
@@ -1176,7 +1176,7 @@ a:hover {
 .attn__label {
   font: 500 10px/1 var(--font-mono);
   letter-spacing: 0.04em;
-  fill: var(--infrared);
+  fill: var(--ink);
   paint-order: stroke;
   stroke: var(--paper);
   stroke-width: 3px;

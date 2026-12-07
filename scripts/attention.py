@@ -4,7 +4,7 @@ Same model and pooling as scripts/embed.py (fastembed all-MiniLM-L6-v2, L2-norma
 vector is directly comparable with the stored item embeddings (cosine = dot product).
 
 Run: python scripts/attention.py   -> public/data/attention.json
-The phrase texts must match the data-attn spans in index.html (tests/attention.test.mjs checks that).
+The phrase texts must match the data-attn spans in index.html (tests/attention-data.test.mjs checks that).
 """
 from __future__ import annotations
 

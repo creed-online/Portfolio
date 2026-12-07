@@ -1,6 +1,7 @@
 import {
-  arcPath, clampToEdge, describeRelated, formatScore, rowEnd, scoreStyle, startPoint,
-  type AttentionData, type AttentionPhrase, type Box, type Pt,
+  arcPath, attnReduce, clampToEdge, describeRelated, formatScore, initialAttnState, rowEnd, scoreStyle, separateLabels,
+  startPoint, strongMatches,
+  type AttentionData, type AttentionPhrase, type AttnEvent, type AttnState, type Box, type LabelSlot, type Pt,
 } from './math'
 
 export { validateAttention } from './math'
@@ -49,7 +50,8 @@ export function mountAttention(data: AttentionData, deps: AttentionDeps, doc: Do
   let active: HTMLElement | null = null
   let threads: Thread[] = []
   let raf = 0
-  let touchTap = false
+  let state: AttnState = initialAttnState
+  const descs: HTMLElement[] = []
 
   const nameOf = (id: string) => deps.titles.get(id) ?? id
 
@@ -57,7 +59,17 @@ export function mountAttention(data: AttentionData, deps: AttentionDeps, doc: Do
     const p = byId.get(el.dataset.attn!)!
     el.classList.add('attn')
     el.tabIndex = 0
-    el.setAttribute('aria-description', describeRelated(p.top.map((t) => nameOf(t.id))))
+    // aria-description is not announced by many screen readers; a hidden node via aria-describedby is.
+    const related = describeRelated(strongMatches(p.top).map((t) => nameOf(t.id)))
+    if (related) {
+      const d = doc.createElement('span')
+      d.id = `attn-desc-${p.id}`
+      d.className = 'visually-hidden'
+      d.textContent = `(${related})`
+      doc.body.append(d)
+      descs.push(d)
+      el.setAttribute('aria-describedby', d.id)
+    }
   }
 
   const layout = (): void => {
@@ -65,10 +77,11 @@ export function mountAttention(data: AttentionData, deps: AttentionDeps, doc: Do
     if (!active) return
     const vw = window.innerWidth
     const vh = window.innerHeight
+    // Read phase: every measurement before any write.
     const lines: Box[] = Array.from(active.getClientRects())
-    for (const [i, t] of threads.entries()) {
+    const plan = threads.map((t, i) => {
       // Prefer the row when it is on screen, then a visible dot, then whichever exists off screen.
-      let end: Pt | null = null
+      let end: Pt
       let kind: 'row' | 'dot' = 'row'
       const r = t.row?.getBoundingClientRect()
       const rowPt = r ? rowEnd(r) : null
@@ -80,7 +93,19 @@ export function mountAttention(data: AttentionData, deps: AttentionDeps, doc: Do
       else if (rowPt) end = { x: rowPt.x + 80 + i * 170, y: rowPt.y } // off screen: spread the arrows along the edge
       else if (dotPt) (end = dotPt), (kind = 'dot')
       else (end = { x: vw * (0.3 + 0.2 * i), y: -1000 }), (kind = 'dot') // unknown dot: point up the page
-      const c = clampToEdge(end, vw, vh)
+      return { t, kind, c: clampToEdge(end, vw, vh) }
+    })
+    // Off-screen labels that clamp to the same edge are stacked apart.
+    const slots: LabelSlot[] = plan.map(({ c }) => ({
+      x: c.x + (c.x > vw / 2 ? -12 : 12),
+      y: c.y + (c.y <= 30 ? 16 : c.y >= vh - 30 ? -16 : 4),
+      dir: c.y >= vh - 30 ? -1 : 1,
+    }))
+    const ys = separateLabels(slots)
+
+    // Write phase.
+    let liveDot = false
+    for (const [i, { t, kind, c }] of plan.entries()) {
       const a = startPoint(lines, c)
       t.path.setAttribute('d', arcPath(a, c))
       const name = nameOf(t.id)
@@ -89,12 +114,12 @@ export function mountAttention(data: AttentionData, deps: AttentionDeps, doc: Do
         t.arrow.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) rotate(${deg.toFixed(1)})`)
         t.arrow.style.display = ''
         t.ring.style.display = 'none'
-        const inward = c.y <= 30 ? 1 : c.y >= vh - 30 ? -1 : 0
         t.label.textContent = `${name} ${formatScore(t.score)}`
-        t.label.setAttribute('x', (c.x + (c.x > vw / 2 ? -12 : 12)).toFixed(1))
-        t.label.setAttribute('y', (c.y + (inward ? inward * 16 : 4)).toFixed(1))
+        t.label.setAttribute('x', slots[i].x.toFixed(1))
+        t.label.setAttribute('y', ys[i].toFixed(1))
         t.label.setAttribute('text-anchor', c.x > vw / 2 ? 'end' : 'start')
       } else {
+        if (kind === 'dot') liveDot = true
         t.arrow.style.display = 'none'
         t.ring.style.display = ''
         t.ring.setAttribute('cx', c.x.toFixed(1))
@@ -106,6 +131,8 @@ export function mountAttention(data: AttentionData, deps: AttentionDeps, doc: Do
         t.label.setAttribute('text-anchor', left ? 'end' : 'start')
       }
     }
+    // Fig. 1 sways when idle, so its dots move without any scroll or resize: follow them while one is in use.
+    if (liveDot) raf = requestAnimationFrame(layout)
   }
   const schedule = (): void => {
     if (!raf) raf = requestAnimationFrame(layout)
@@ -117,7 +144,7 @@ export function mountAttention(data: AttentionData, deps: AttentionDeps, doc: Do
     const p = byId.get(el.dataset.attn!)!
     active = el
     el.classList.add('is-active')
-    threads = p.top.map((t) => {
+    threads = strongMatches(p.top).map((t) => {
       const st = scoreStyle(t.score)
       const g = svg('g', 'attn__thread')
       g.style.setProperty('--w', st.width.toFixed(2))
@@ -162,43 +189,43 @@ export function mountAttention(data: AttentionData, deps: AttentionDeps, doc: Do
     cleanups.push(() => t.removeEventListener(type, fn, opts))
   }
 
+  const byEl = new Map<HTMLElement, string>(phrases.map((el) => [el, el.dataset.attn!]))
+  const dispatch = (e: AttnEvent): void => {
+    const next = attnReduce(state, e)
+    const prevActive = state.active
+    state = next
+    if (next.active === prevActive) return
+    const el = phrases.find((x) => byEl.get(x) === next.active)
+    if (el) activate(el)
+    else deactivate()
+  }
+  const isTouch = (e: Event) => (e as PointerEvent).pointerType === 'touch'
+
   for (const el of phrases) {
-    on(el, 'pointerenter', (e) => {
-      if ((e as PointerEvent).pointerType !== 'touch') activate(el)
-    })
-    on(el, 'pointerleave', (e) => {
-      if ((e as PointerEvent).pointerType !== 'touch' && doc.activeElement !== el) deactivate()
-    })
-    on(el, 'pointerdown', (e) => {
-      touchTap = (e as PointerEvent).pointerType === 'touch'
-    })
-    on(el, 'click', () => {
-      if (!touchTap) return
-      touchTap = false
-      if (active === el) deactivate()
-      else activate(el)
-    })
-    on(el, 'focus', () => {
-      if (!touchTap) activate(el)
-    })
-    on(el, 'blur', () => {
-      if (!touchTap) deactivate()
-    })
+    const id = byEl.get(el)!
+    on(el, 'pointerenter', (e) => dispatch({ type: 'enter', id, touch: isTouch(e) }))
+    on(el, 'pointerleave', (e) => dispatch({ type: 'leave', id, touch: isTouch(e), focused: doc.activeElement === el }))
+    on(el, 'pointerdown', (e) => dispatch({ type: 'down', id, touch: isTouch(e) }))
+    on(el, 'pointercancel', () => dispatch({ type: 'cancel' }))
+    on(el, 'click', () => dispatch({ type: 'click', id }))
+    on(el, 'focus', () => dispatch({ type: 'focus', id }))
+    on(el, 'blur', () => dispatch({ type: 'blur', id }))
   }
   // Escape clears; a tap anywhere else clears a latched touch selection.
   on(doc, 'keydown', (e) => {
-    if ((e as KeyboardEvent).key !== 'Escape' || !active) return
+    if ((e as KeyboardEvent).key !== 'Escape') return dispatch({ type: 'key' })
     const el = active
-    deactivate()
-    if (doc.activeElement === el) el.blur()
+    dispatch({ type: 'escape' })
+    if (el && doc.activeElement === el) el.blur()
   })
   on(doc, 'pointerdown', (e) => {
-    if (active && (e as PointerEvent).pointerType === 'touch' && !(e.target as Element).closest?.('[data-attn]')) deactivate()
+    if (!(e.target as Element).closest?.('[data-attn]')) dispatch({ type: 'outsideDown', touch: isTouch(e) })
   })
 
   return () => {
     deactivate()
     for (const c of cleanups) c()
     root.remove()
+    for (const d of descs) d.remove()
   }
 }

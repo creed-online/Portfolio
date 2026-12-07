@@ -29,6 +29,11 @@ export function scoreStyle(score: number): { width: number; opacity: number } {
   return { width: 0.8 + t * 1.6, opacity: 0.3 + t * 0.6 }
 }
 
+/** Matches below this cosine are noise ("with guardrails" -> threejs at 0.13) and are not drawn. */
+export const MIN_SCORE = 0.2
+
+export const strongMatches = (top: readonly AttentionEntry[]): AttentionEntry[] => top.filter((t) => t.score >= MIN_SCORE)
+
 export const formatScore = (score: number): string => score.toFixed(2)
 
 // ---- Geometry ---------------------------------------------------------------------------------
@@ -132,4 +137,89 @@ export function validateAttention(raw: unknown, knownIds?: ReadonlySet<string>):
 /** "related: spok1, AI guardrails, ARGOES" for aria-description. */
 export function describeRelated(names: readonly string[]): string {
   return names.length ? `related: ${names.join(', ')}` : ''
+}
+
+// ---- Label stacking ---------------------------------------------------------------------------
+
+export interface LabelSlot {
+  x: number
+  y: number
+  /** Which way to push colliding labels: 1 = down the screen, -1 = up (use inward from the edge). */
+  dir: 1 | -1
+}
+
+/**
+ * Arrows for off-screen rows clamp to the same edge on narrow screens, so their labels collide.
+ * Returns a y per slot (same order) with colliding labels stacked `gap` apart in the slot's direction.
+ */
+export function separateLabels(slots: readonly LabelSlot[], gap = 14, width = 130): number[] {
+  const ys = slots.map((s) => s.y)
+  for (const dir of [1, -1] as const) {
+    const idx = slots.map((_, i) => i).filter((i) => slots[i].dir === dir).sort((a, b) => (slots[a].y - slots[b].y) * dir)
+    const placed: number[] = []
+    for (const i of idx) {
+      let moved = true
+      while (moved) {
+        moved = false
+        for (const j of placed) {
+          if (Math.abs(slots[i].x - slots[j].x) < width && Math.abs(ys[i] - ys[j]) < gap) {
+            ys[i] = ys[j] + gap * dir
+            moved = true
+          }
+        }
+      }
+      placed.push(i)
+    }
+  }
+  return ys
+}
+
+// ---- Interaction state ------------------------------------------------------------------------
+
+export interface AttnState {
+  /** Id of the active phrase, or null. */
+  active: string | null
+  /** A touch pointerdown is in flight: its focus must not activate and its click toggles. */
+  touchTap: boolean
+}
+export const initialAttnState: AttnState = { active: null, touchTap: false }
+
+export type AttnEvent =
+  | { type: 'enter'; id: string; touch: boolean }
+  | { type: 'leave'; id: string; touch: boolean; focused: boolean }
+  | { type: 'down'; id: string; touch: boolean }
+  | { type: 'cancel' }
+  | { type: 'click'; id: string }
+  | { type: 'focus'; id: string }
+  | { type: 'blur'; id: string }
+  | { type: 'key' }
+  | { type: 'escape' }
+  | { type: 'outsideDown'; touch: boolean }
+
+/** Pure hover/focus/tap/Escape transitions; index.ts applies the resulting `active` to the DOM. */
+export function attnReduce(s: AttnState, e: AttnEvent): AttnState {
+  switch (e.type) {
+    case 'enter':
+      return e.touch ? s : { ...s, active: e.id }
+    case 'leave':
+      return e.touch || e.focused ? s : { ...s, active: null }
+    case 'down':
+      return { ...s, touchTap: e.touch }
+    case 'cancel': // a touch that became a scroll never sends click
+      return s.touchTap ? { ...s, touchTap: false } : s
+    case 'click':
+      if (!s.touchTap) return s
+      return { active: s.active === e.id ? null : e.id, touchTap: false }
+    case 'focus':
+      // Touch focus is left to click (which resets the flag); anything else activates.
+      return s.touchTap ? s : { ...s, active: e.id }
+    case 'blur':
+      return s.touchTap ? s : { ...s, active: null }
+    case 'key': // keyboard use means any stale touch flag is dead
+      return s.touchTap ? { ...s, touchTap: false } : s
+    case 'escape':
+      return { active: null, touchTap: false }
+    case 'outsideDown':
+      return e.touch && s.active ? { ...s, active: null } : s
+  }
 }

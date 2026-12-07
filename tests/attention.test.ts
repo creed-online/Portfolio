@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  arcPath, clampToEdge, describeRelated, formatScore, rowEnd, scoreStyle, scoreT, startPoint, validateAttention,
+  MIN_SCORE, arcPath, attnReduce, clampToEdge, initialAttnState, separateLabels, strongMatches, type AttnEvent, describeRelated, formatScore, rowEnd, scoreStyle, scoreT, startPoint, validateAttention,
 } from '../src/attention/math'
 
 describe('score mapping', () => {
@@ -89,5 +89,82 @@ describe('validateAttention', () => {
   it('describes related items for screen readers', () => {
     expect(describeRelated(['spok1', 'ARGOES'])).toBe('related: spok1, ARGOES')
     expect(describeRelated([])).toBe('')
+  })
+})
+
+describe('minimum score', () => {
+  it('drops weak matches but keeps the boundary', () => {
+    expect(MIN_SCORE).toBe(0.2)
+    const top = [{ id: 'a', score: 0.424 }, { id: 'b', score: 0.2 }, { id: 'c', score: 0.133 }]
+    expect(strongMatches(top).map((t) => t.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('label stacking', () => {
+  it('leaves separated labels alone', () => {
+    expect(separateLabels([{ x: 10, y: 20, dir: 1 }, { x: 10, y: 80, dir: 1 }])).toEqual([20, 80])
+  })
+  it('stacks colliding labels downward from the top edge', () => {
+    const ys = separateLabels([{ x: 12, y: 42, dir: 1 }, { x: 12, y: 42, dir: 1 }, { x: 12, y: 42, dir: 1 }])
+    expect(ys).toEqual([42, 56, 70])
+  })
+  it('stacks upward from the bottom edge', () => {
+    const ys = separateLabels([{ x: 300, y: 700, dir: -1 }, { x: 300, y: 700, dir: -1 }])
+    expect(ys).toEqual([700, 686])
+  })
+  it('ignores labels far apart horizontally', () => {
+    expect(separateLabels([{ x: 12, y: 42, dir: 1 }, { x: 400, y: 42, dir: 1 }])).toEqual([42, 42])
+  })
+})
+
+describe('interaction reducer', () => {
+  const run = (...evs: AttnEvent[]) => evs.reduce(attnReduce, initialAttnState)
+  it('mouse hover activates and leaving clears, unless focused', () => {
+    expect(run({ type: 'enter', id: 'a', touch: false }).active).toBe('a')
+    expect(run({ type: 'enter', id: 'a', touch: false }, { type: 'leave', id: 'a', touch: false, focused: false }).active).toBeNull()
+    expect(run({ type: 'enter', id: 'a', touch: false }, { type: 'leave', id: 'a', touch: false, focused: true }).active).toBe('a')
+  })
+  it('touch pointerenter/leave do nothing', () => {
+    expect(run({ type: 'enter', id: 'a', touch: true }).active).toBeNull()
+  })
+  it('keyboard focus activates, blur clears', () => {
+    expect(run({ type: 'focus', id: 'a' }).active).toBe('a')
+    expect(run({ type: 'focus', id: 'a' }, { type: 'blur', id: 'a' }).active).toBeNull()
+  })
+  it('a touch tap toggles on click, ignoring the focus it causes', () => {
+    const down = { type: 'down', id: 'a', touch: true } as const
+    const s1 = run(down, { type: 'focus', id: 'a' }, { type: 'click', id: 'a' })
+    expect(s1).toEqual({ active: 'a', touchTap: false })
+    const s2 = [down, { type: 'focus', id: 'a' } as const, { type: 'click', id: 'a' } as const].reduce(attnReduce, s1)
+    expect(s2.active).toBeNull()
+  })
+  it('tapping another phrase switches to it', () => {
+    const s = run({ type: 'down', id: 'a', touch: true }, { type: 'click', id: 'a' }, { type: 'down', id: 'b', touch: true }, { type: 'click', id: 'b' })
+    expect(s.active).toBe('b')
+  })
+  it('pointercancel (touch became a scroll) resets touchTap so keyboard focus works again', () => {
+    const s = run({ type: 'down', id: 'a', touch: true }, { type: 'cancel' })
+    expect(s.touchTap).toBe(false)
+    expect(attnReduce(s, { type: 'focus', id: 'a' }).active).toBe('a')
+  })
+  it('without a cancel, a stale touchTap would swallow focus; a key press clears it', () => {
+    const stale = run({ type: 'down', id: 'a', touch: true })
+    expect(attnReduce(stale, { type: 'focus', id: 'a' }).active).toBeNull()
+    expect(attnReduce(attnReduce(stale, { type: 'key' }), { type: 'focus', id: 'a' }).active).toBe('a')
+  })
+  it('a mouse pointerdown clears touchTap', () => {
+    expect(run({ type: 'down', id: 'a', touch: true }, { type: 'down', id: 'a', touch: false }).touchTap).toBe(false)
+  })
+  it('click without a touch pointerdown is ignored', () => {
+    expect(run({ type: 'click', id: 'a' }).active).toBeNull()
+  })
+  it('Escape clears active and touchTap', () => {
+    const s = run({ type: 'enter', id: 'a', touch: false }, { type: 'down', id: 'a', touch: true }, { type: 'escape' })
+    expect(s).toEqual({ active: null, touchTap: false })
+  })
+  it('a touch outside clears; a mouse press outside does not', () => {
+    const on = run({ type: 'enter', id: 'a', touch: false })
+    expect(attnReduce(on, { type: 'outsideDown', touch: true }).active).toBeNull()
+    expect(attnReduce(on, { type: 'outsideDown', touch: false }).active).toBe('a')
   })
 })
