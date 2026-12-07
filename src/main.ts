@@ -9,6 +9,8 @@ import { loadEmbeddedData, type EmbeddedData } from './data/projects'
 import { contactLinks, renderContact } from './ui/contact'
 import { initDenoiseHook } from './games/denoise/hook'
 import type { FigureHandle } from './figure'
+import { mountCopyEmail } from './ui/copy'
+import { mountReveal } from './ui/reveal'
 import { figLetter, mountWorkPreview, type PreviewEntry } from './ui/preview'
 import { buildWorkRows, latentCaption, renderLatentIndex, renderWorkRows } from './ui/work'
 import { isSearchShortcut } from './ui/shortcut'
@@ -164,7 +166,11 @@ function boot(): void {
   const activity = document.querySelector<HTMLElement>('#activity')
   if (activity) import('./contrib').then((m) => m.mountContrib(activity)).catch((err: unknown) => console.error(err))
   const links = document.querySelector<HTMLElement>('[data-contact-links]')
-  if (links) renderContact(links, contactLinks(CONTACT, base))
+  if (links) {
+    renderContact(links, contactLinks(CONTACT, base))
+    mountCopyEmail(links, CONTACT.email)
+  }
+  mountReveal()
 
   embeddedData.then(renderData).catch((err: unknown) => {
     console.error(err)

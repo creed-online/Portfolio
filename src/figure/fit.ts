@@ -73,3 +73,26 @@ export function fitDistanceFactor(world: ArrayLike<number>, count: number, fit: 
   }
   return f
 }
+
+/** Largest stretch spreadFactors will apply on an axis (keeps a near-flat cloud from blowing up). */
+export const MAX_SPREAD = 3
+
+/**
+ * Per-axis factors that stretch x and y of `points` so the furthest point on each axis sits at
+ * `fill` of the [-1, 1] box. Depth (z) is left alone. Capped at MAX_SPREAD, never below 1.
+ */
+export function spreadFactors(points: readonly (readonly number[])[], fill = 0.95): [number, number] {
+  let mx = 0
+  let my = 0
+  for (const p of points) {
+    mx = Math.max(mx, Math.abs(p[0]))
+    my = Math.max(my, Math.abs(p[1]))
+  }
+  const f = (m: number) => (m > 0 ? Math.min(MAX_SPREAD, Math.max(1, fill / m)) : 1)
+  return [f(mx), f(my)]
+}
+
+/** `p` with x and y multiplied by `s` (a new array). */
+export function spreadPosition(p: readonly number[], s: readonly [number, number]): [number, number, number] {
+  return [p[0] * s[0], p[1] * s[1], p[2] ?? 0]
+}

@@ -26,6 +26,7 @@ import {
   type GameLook,
   type SearchState,
 } from './styles'
+import { spreadFactors, spreadPosition } from './fit'
 import { SVGView } from './svg'
 import type { FigureView } from './view'
 
@@ -89,6 +90,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const centroids = clusterCentroids(items)
   const clusterIds = data.clusters.map((c) => c.id).filter((id) => centroids.has(id))
   const clusterAnchors = clusterIds.map((id) => centroids.get(id)!)
+  // The views draw the cloud stretched to fill the plot (the UMAP box is rarely full in x and y).
+  const spread = spreadFactors(items.map((it) => it.position))
+  const viewItems = items.map((it) => ({ ...it, position: spreadPosition(it.position, spread) }))
+  const viewAnchors = clusterAnchors.map((p) => spreadPosition(p, spread))
   const meta = (it: EmbeddedProject) => `${clusterName.get(it.cluster) ?? 'cluster'} · ${it.kind} · ${it.year}`
 
   // ---------- DOM ----------
@@ -277,7 +282,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       const ctx = webgl2(canvas)
       if (ctx) {
         try {
-          const v = new GLView(canvas, ctx, items, clusterAnchors)
+          const v = new GLView(canvas, ctx, viewItems, viewAnchors)
           canvasLayer.append(canvas)
           canvas.addEventListener('webglcontextlost', onContextLost)
           root.classList.add('is-webgl')
@@ -289,7 +294,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     }
     root.classList.remove('is-webgl')
     root.classList.add('is-static')
-    return new SVGView(canvasLayer, items, clusterAnchors)
+    return new SVGView(canvasLayer, viewItems, viewAnchors)
   }
 
   function onContextLost(e: Event): void {
@@ -323,6 +328,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       lab.classList.toggle('is-hover', i === hovered && !revealing)
       lab.classList.toggle('is-dim', styles.alpha[i] < 1 && !pick)
       L.forced[i] = hot || pick || i === hovered ? 1 : 0
+      L.wide[i] = it.kind === 'project' ? 1 : 0
       // The pick's label keeps clear of its ring (and the italic overhang).
       L.r[i] = styles.size[i] / 2 + (pick ? PICK_LABEL_EXTRA_PX : 0)
     })

@@ -28,7 +28,10 @@ export interface WorkRow {
   n: string
   id: string
   title: string
-  /** Title of the nearest item of any kind (project, skill or tool). */
+  /**
+   * Title of the nearest skill or tool. (Projects are left out: ARGOES is the nearest project to
+   * almost every other project, so that column said the same thing on every row.)
+   */
   neighbour: string
   cluster: string
   year: number
@@ -39,9 +42,10 @@ export interface WorkRow {
   host: string
 }
 
-/** Rows for the work index: projects only, newest first, each with its nearest neighbour. */
+/** Rows for the work index: projects only, newest first, each with its nearest skill or tool. */
 export function buildWorkRows(data: EmbeddedData): WorkRow[] {
   const clusterName = new Map(data.clusters.map((c) => [c.id, c.name]))
+  const skills = data.items.filter((it) => it.kind !== 'project')
   return data.items
     .filter((it) => it.kind === 'project')
     .sort((a, b) => b.year - a.year) // stable: equal years keep data order
@@ -49,7 +53,7 @@ export function buildWorkRows(data: EmbeddedData): WorkRow[] {
       n: String(i + 1).padStart(2, '0'),
       id: it.id,
       title: it.title,
-      neighbour: nearestNeighbour(it, data.items)?.title ?? '—',
+      neighbour: nearestNeighbour(it, skills)?.title ?? '—',
       cluster: clusterName.get(it.cluster) ?? '—',
       year: it.year,
       url: projectUrl(it),
@@ -103,7 +107,7 @@ export function renderWorkRows(list: HTMLElement, rows: readonly WorkRow[]): voi
     a.append(
       span('work__n', row.n),
       title,
-      span('work__nn', `→ ${row.neighbour}`, 'Nearest neighbour'),
+      span('work__nn', `→ ${row.neighbour}`, 'Nearest skill'),
       span('work__cluster', row.cluster, 'Cluster'),
       span('work__year', String(row.year), 'Year'),
     )

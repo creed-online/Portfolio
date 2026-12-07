@@ -8,7 +8,8 @@
  * candidate leaves the bounds or hits an already placed label, a dot, or the reserved
  * rect (the search row). Forced labels (the hot match, the hovered item) always show:
  * when neither side fits they also try above and below the dot, then the first of those
- * that only clears the reserved rects and the labels placed before them.
+ * that only clears the reserved rects and the labels placed before them. Wide labels
+ * (shipped projects) also try above and below, but only where everything is clear.
  *
  * An optional `avoid` segment (the game's pick → neighbour line) counts as an obstacle,
  * so labels never sit on top of it.
@@ -33,6 +34,8 @@ export interface LabelLayout {
   h: Float32Array
   mode: Uint8Array
   forced: Uint8Array
+  /** Point labels that may also sit above or below their dot when both sides are taken (shipped projects). */
+  wide: Uint8Array
   /**
    * Outputs: top-left of the label box, visibility and the side used (1 right/above,
    * -1 left/below; forced point labels may also use 2 above and -2 below the dot).
@@ -60,6 +63,7 @@ export function allocLabels(n: number): LabelLayout {
     h: new Float32Array(n),
     mode: new Uint8Array(n),
     forced: new Uint8Array(n),
+    wide: new Uint8Array(n),
     left: new Float32Array(n),
     top: new Float32Array(n),
     visible: new Uint8Array(n),
@@ -170,8 +174,8 @@ export function layoutLabels(
     // NaN check without allocation: off-screen anchors never show.
     if (L.x[i] !== L.x[i] || L.y[i] !== L.y[i]) continue
     const first = L.side[i] === -1 ? -1 : 1
-    // Forced point labels may also go above (2) or below (-2) their dot.
-    const tries = L.forced[i] && L.mode[i] !== MODE_CLUSTER ? 4 : 2
+    // Forced and wide point labels may also go above (2) or below (-2) their dot.
+    const tries = (L.forced[i] || L.wide[i]) && L.mode[i] !== MODE_CLUSTER ? 4 : 2
     // Strict first (everything clear); forced labels then retry relaxed (bounds, reserved, earlier labels).
     let placed = tryPlace(L, i, first, tries, width, height, reserved, avoid, true)
     if (!placed && L.forced[i]) placed = tryPlace(L, i, first, tries, width, height, reserved, avoid, false)

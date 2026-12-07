@@ -45,8 +45,13 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--infrared);
   outline-offset: 3px;
+}
+
+::selection {
+  background: var(--infrared);
+  color: var(--ink);
 }
 
 .page {
@@ -518,7 +523,6 @@ a:hover {
   align-items: baseline;
   margin: 0 -12px;
   padding: 20px 12px;
-  border-bottom: 1px solid var(--ink);
   text-decoration: none;
   transition: background-color 0.15s ease;
 }
@@ -528,6 +532,7 @@ a:hover {
 /* The row is one link to the live site; the case-study link is a sibling laid over its foot. */
 .work__item {
   position: relative;
+  border-bottom: 1px solid var(--ink);
 }
 .work__item:has(.work__paper) .work__row {
   padding-bottom: 34px;
@@ -862,7 +867,7 @@ a:hover {
 
 /* Mobile */
 @media (max-width: 767px) {
-  /* Name, then the portrait, then the scale and abstract. */
+  /* Name, then what I do, then the portrait and the scale that scrubs it. */
   .hero {
     flex-direction: column;
     align-items: stretch;
@@ -874,14 +879,18 @@ a:hover {
   .hero__name {
     order: 1;
   }
-  .portrait-mount {
+  .abstract {
     order: 2;
+  }
+  .portrait-mount {
+    order: 3;
     flex: none;
     width: 100%;
-    max-width: 420px;
+    max-width: min(300px, 40svh);
+    align-self: center;
   }
   .scale {
-    order: 3;
+    order: 4;
     justify-content: space-between;
     row-gap: 0;
   }
@@ -890,11 +899,22 @@ a:hover {
     order: 1;
     flex-basis: 100%;
   }
-  .abstract {
-    order: 4;
-  }
   .figure-mount {
     height: 420px;
+  }
+  /* Sections in one row that scrolls sideways, instead of wrapping onto a second line. */
+  .masthead__nav ul {
+    flex-wrap: nowrap;
+    gap: 0 22px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .masthead__nav ul::-webkit-scrollbar {
+    display: none;
+  }
+  .masthead__nav li {
+    flex: none;
   }
   /* The start button wraps under the label and stays a 44px tap target. */
   .section-head__meta {
@@ -942,13 +962,95 @@ a:hover {
     letter-spacing: 0.06em;
     color: var(--muted-2);
   }
-  .work__nn::before {
-    content: '';
-  }
   .about,
   .contrib {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Scroll reveals (src/ui/reveal.ts): out of the noise, into focus. Only applied by JS, only when motion is allowed. */
+.has-reveal .reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  filter: blur(8px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 0.8s ease;
+}
+.has-reveal .reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+/* Work rows follow their list in a short cascade. */
+.has-reveal .work__list.reveal .work__item {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.5s ease,
+    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.has-reveal .work__list.is-revealed .work__item {
+  opacity: 1;
+  transform: none;
+}
+.has-reveal .work__list .work__item:nth-child(2) {
+  transition-delay: 0.07s;
+}
+.has-reveal .work__list .work__item:nth-child(3) {
+  transition-delay: 0.14s;
+}
+.has-reveal .work__list .work__item:nth-child(4) {
+  transition-delay: 0.21s;
+}
+.has-reveal .work__list .work__item:nth-child(5) {
+  transition-delay: 0.28s;
+}
+.has-reveal .work__list .work__item:nth-child(n + 6) {
+  transition-delay: 0.35s;
+}
+
+/* Copy email button beside the footer email, and its toast (src/ui/copy.ts). */
+.contact__copy {
+  min-height: 44px;
+  margin-left: 10px;
+  padding: 0 14px;
+  border: 1.5px solid var(--paper);
+  background: transparent;
+  color: var(--paper);
+  font: 500 12px/1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.contact__copy:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 60;
+  padding: 12px 18px;
+  background: var(--ink);
+  color: var(--paper);
+  border-left: 4px solid var(--infrared);
+  font: 500 12px/1.3 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.25s ease;
+}
+.toast.is-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 @media (prefers-reduced-motion: reduce) {
