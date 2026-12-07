@@ -12,6 +12,10 @@ uniform float uFadeAfter;
 uniform float uFade;
 uniform float uOpacity;
 uniform float uStartScale;
+uniform float uAspect;    // frame width / height
+uniform vec2 uRot;        // (about x, about y) radians: pointer tilt plus fly-in swing
+uniform float uHold;      // 0..1: landed dots stay visible while tilted (crisp image fades out)
+uniform float uRestAlpha;
 
 attribute vec3 aStart;
 attribute float aSize;
@@ -33,13 +37,22 @@ void main() {
   // 3D noise: drift on a slow wobble that dies out as the dot lands.
   vec2 wobble = 0.035 * rest * vec2(sin(uTime * 2.7 + aPhase), cos(uTime * 2.1 + aPhase * 1.7));
   vec2 p = mix(aStart.xy, position.xy, e) + wobble;
-  float z = aStart.z * rest;
-  float persp = uFocal / (uFocal - z);
-  p = 0.5 + (p - 0.5) * persp;
+  // Fly from scattered depth onto the dot's own relief z.
+  float z = mix(aStart.z, position.z, e);
+
+  // Rotate about the frame centre in width units (y is scaled by 1/aspect so the turn is true).
+  vec3 v = vec3(p.x - 0.5, (p.y - 0.5) / uAspect, z);
+  float cx = cos(uRot.x), sx = sin(uRot.x), cy = cos(uRot.y), sy = sin(uRot.y);
+  v = vec3(v.x, v.y * cx - v.z * sx, v.y * sx + v.z * cx);
+  v = vec3(v.x * cy + v.z * sy, v.y, -v.x * sy + v.z * cy);
+
+  float persp = uFocal / (uFocal - v.z);
+  p = vec2(0.5 + v.x * persp, 0.5 + v.y * uAspect * persp);
 
   gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
   gl_PointSize = max(aSize * uWidthPx * mix(uStartScale, 1.0, e) * persp, 1.0);
-  vAlpha = uOpacity * (1.0 - clamp((local - uFadeAfter) / uFade, 0.0, 1.0));
+  float flight = uOpacity * (1.0 - clamp((local - uFadeAfter) / uFade, 0.0, 1.0));
+  vAlpha = max(flight, uHold * e * uRestAlpha);
 }
 `
 

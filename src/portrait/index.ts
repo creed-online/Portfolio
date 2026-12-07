@@ -26,9 +26,14 @@ import {
   Points,
   Scene,
   ShaderMaterial,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three'
+import {
+  FLAT, TILT, crispWithTilt, dotHold, easeTilt, flySwing, tiltEnabled, tiltFromOrientation, tiltFromPointer,
+  tiltSettled, type Tilt,
+} from './depth'
 import { makeScatter, parseDots, type DotGrid, type DotsFile } from './dots'
 import { LENS, defaultCentre, lensView, localPoint, type LensState } from './lens'
 import { fragmentShader, vertexShader } from './shaders'
@@ -124,12 +129,13 @@ function createGL(grid: DotGrid, seed: number): GL | null {
     const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: false, premultipliedAlpha: true })
     renderer.setClearColor(0x000000, 0)
 
-    const { count, targets, sizes } = grid
+    const { count, targets, sizes, depths } = grid
     const scatter = makeScatter(count, seed)
     const position = new Float32Array(count * 3)
     for (let i = 0; i < count; i++) {
       position[i * 3] = targets[i * 2]
       position[i * 3 + 1] = targets[i * 2 + 1]
+      position[i * 3 + 2] = depths[i]
     }
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(position, 3))
@@ -153,6 +159,10 @@ function createGL(grid: DotGrid, seed: number): GL | null {
         uFade: { value: TIMING.fade },
         uOpacity: { value: TIMING.dotOpacity },
         uStartScale: { value: TIMING.startScale },
+        uAspect: { value: grid.aspect },
+        uRot: { value: new Vector2(0, 0) },
+        uHold: { value: 0 },
+        uRestAlpha: { value: TILT.restAlpha },
         // Raw sRGB #FF2E4D: the shader writes it as-is, matching the CSS colour.
         uColor: { value: new Vector3(1, 0x2e / 255, 0x4d / 255) },
       },
@@ -302,17 +312,28 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
 
   const now = () => performance.now()
 
+  // Tilt state: eased value, target, and the dot/crisp hold derived from it.
+  let tilt: Tilt = FLAT
+  let tiltTarget: Tilt = FLAT
+  let hold = 0
+  let tiltRaf = 0
+  let tiltLast = 0
+  let tiltOn = false
+
   function render(): void {
     if (!gl) return
-    gl.material.uniforms.uTime.value = timeline.progress * TOTAL
+    const u = gl.material.uniforms
+    u.uTime.value = timeline.progress * TOTAL
+    u.uRot.value.set(tilt.x, tilt.y + flySwing(timeline.progress, tiltOn))
+    u.uHold.value = hold
     gl.renderer.render(gl.scene, gl.camera)
   }
 
   function apply(): void {
     const p = timeline.progress
-    crisp.style.opacity = String(crispOpacity(p))
+    crisp.style.opacity = String(crispWithTilt(crispOpacity(p), hold))
     if (gl) {
-      const show = p < 1
+      const show = p < 1 || hold > 0.002
       gl.renderer.domElement.style.visibility = show ? 'visible' : 'hidden'
       if (show) render()
     }
@@ -320,6 +341,26 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
     if (s !== lastStatus) status!.textContent = lastStatus = s
     updateLive()
     emit()
+  }
+
+  function tiltFrame(t: number): void {
+    tiltRaf = 0
+    if (disposed) return
+    tilt = easeTilt(tilt, tiltTarget, t - tiltLast)
+    tiltLast = t
+    const settled = tiltSettled(tilt, tiltTarget)
+    if (settled) tilt = tiltTarget
+    hold = dotHold(tilt)
+    apply()
+    if (!settled) tiltRaf = requestAnimationFrame(tiltFrame)
+  }
+
+  function setTiltTarget(t: Tilt): void {
+    // The lens wins: a pinned lens shows the whole original, so keep the relief flat.
+    tiltTarget = lens.pinned ? FLAT : t
+    if (!tiltOn || tiltRaf || disposed) return
+    tiltLast = now()
+    tiltRaf = requestAnimationFrame(tiltFrame)
   }
 
   function loop(): void {
@@ -366,7 +407,7 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
     gl.renderer.setPixelRatio(pr)
     gl.renderer.setSize(w, h, false)
     gl.material.uniforms.uWidthPx.value = w * pr
-    if (timeline.progress < 1) render()
+    if (timeline.progress < 1 || hold > 0.002) render()
   }
 
   const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
@@ -386,6 +427,7 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
     grid = parseDots(file)
     if (!(gl = createGL(grid, opts.seed ?? 7))) return fallback()
     mode = 'live'
+    tiltOn = tiltEnabled(reduced, true)
     if (reduced) {
       // No autoplay: start on the finished halftone. The dots stay available for scrubbing,
       // which is user-driven motion.
@@ -444,6 +486,31 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
     button.style.cursor = v.cursor
     button.setAttribute('aria-pressed', v.pressed)
     if (hint!.textContent !== v.hint) hint!.textContent = v.hint
+    if (lens.pinned && tiltTarget !== FLAT) setTiltTarget(FLAT)
+  }
+
+  // ---- Parallax tilt -----------------------------------------------------------------------
+  // Pointer anywhere over the hero tilts the relief; leaving it eases back to flat. Phones use
+  // deviceorientation where it fires without a permission prompt (iOS's prompt is skipped).
+  if (!reduced) {
+    const hero = el.closest<HTMLElement>('.hero, section') ?? el
+    on<PointerEvent>(hero, 'pointermove', (e) => {
+      if (e.pointerType === 'touch') return
+      const r = hero.getBoundingClientRect()
+      if (!r.width || !r.height) return
+      setTiltTarget(tiltFromPointer((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height))
+    })
+    on(hero, 'pointerleave', () => setTiltTarget(FLAT))
+    const needsPermission =
+      typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof (DeviceOrientationEvent as unknown as { requestPermission?: unknown }).requestPermission === 'function'
+    const hoverDevice = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches
+    if (!needsPermission && !hoverDevice) {
+      on<DeviceOrientationEvent>(window, 'deviceorientation', (e) => {
+        if (e.beta == null || e.gamma == null) return // desktop Chrome fires one empty event
+        setTiltTarget(tiltFromOrientation(e.beta, e.gamma))
+      })
+    }
   }
 
   const toLocal = (e: MouseEvent) => {
@@ -527,6 +594,7 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
       if (disposed) return
       disposed = true
       cancelAnimationFrame(raf)
+      cancelAnimationFrame(tiltRaf)
       clearTimeout(announceTimer)
       listeners.clear()
       ac.abort()
