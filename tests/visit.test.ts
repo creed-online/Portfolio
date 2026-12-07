@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findContactDetails } from '../src/upwork'
-import { formatDate, formatDuration, initialState, issueNumber, parseEmbed, reduce, secondsOnPage, type VisitEvent } from '../src/visit/journal'
+import { formatDate, formatDuration, initialState, issueNumber, parseEmbed, reduce, rowOpensProject, secondsOnPage, type VisitEvent } from '../src/visit/journal'
 import { pdfFromJpeg, readJpegSize } from '../src/visit/pdf'
 import {
   POSTER_H,
@@ -77,6 +77,19 @@ describe('journal reducer', () => {
   it('parseEmbed tolerates a missing position or nearest list', () => {
     expect(parseEmbed({ query: 'x' })).toEqual({ query: 'x', nearest: [], position: null })
     expect(parseEmbed({ query: '' })).toBeNull()
+  })
+
+  it('caps match ids and titles at 120 characters', () => {
+    const long = 'x'.repeat(500)
+    const r = parseEmbed({ query: 'q', nearest: [{ id: long, title: long, score: 1 }] })!
+    expect(r.nearest[0].id).toHaveLength(120)
+    expect(r.nearest[0].title).toHaveLength(120)
+  })
+
+  it('rows that only link to #latent are not "opened"', () => {
+    expect(rowOpensProject('#latent')).toBe(false)
+    expect(rowOpensProject(null)).toBe(false)
+    expect(rowOpensProject('https://example.com/')).toBe(true)
   })
 
   it('counts only visible time', () => {

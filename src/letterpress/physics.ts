@@ -35,8 +35,24 @@ const REST_ANG = 0.004
 const REST_VEL = 0.05
 
 export function createSort(w: number, h: number): Sort {
-  const mass = Math.max(0.2, (w * h) / 2500)
-  return { w, h, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, mass, inertia: (w * w + h * h) / 12 }
+  const s: Sort = { w, h, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, mass: 1, inertia: 1 }
+  resize(s, w, h)
+  return s
+}
+
+/** New block size (e.g. after a web font swaps in): mass and inertia follow. */
+export function resize(s: Sort, w: number, h: number): void {
+  s.w = w
+  s.h = h
+  s.mass = Math.max(0.2, (w * h) / 2500)
+  s.inertia = (w * w + h * h) / 12
+}
+
+/** Mount guard: true the first time for a dataset-like object, false after. */
+export function claimMount(dataset: { letterpress?: string }): boolean {
+  if (dataset.letterpress !== undefined) return false
+  dataset.letterpress = '1'
+  return true
 }
 
 export function isSettled(s: Sort): boolean {

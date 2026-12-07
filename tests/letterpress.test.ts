@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STEP, blockVisibility, createSort, isSettled, nudge, step } from '../src/letterpress/physics'
+import { STEP, blockVisibility, claimMount, createSort, resize, isSettled, nudge, step } from '../src/letterpress/physics'
 import { stampText } from '../src/letterpress/stamp'
 
 function run(s: ReturnType<typeof createSort>, seconds: number) {
@@ -77,6 +77,23 @@ describe('block visibility', () => {
     expect(blockVisibility(s)).toBeLessThanOrEqual(1)
     run(s, 10)
     expect(blockVisibility(s)).toBe(0)
+  })
+})
+
+describe('mount guard and resize', () => {
+  it('claims a mount once, even though the marker is set', () => {
+    const ds: { letterpress?: string } = {}
+    expect(claimMount(ds)).toBe(true)
+    expect(ds.letterpress).toBe('1')
+    expect(claimMount(ds)).toBe(false)
+  })
+  it('resize recomputes mass and inertia', () => {
+    const s = createSort(20, 30)
+    const m = s.mass
+    resize(s, 80, 120)
+    expect(s.mass).toBeGreaterThan(m)
+    expect(s.w).toBe(80)
+    expect(s.inertia).toBeCloseTo((80 * 80 + 120 * 120) / 12)
   })
 })
 

@@ -1,20 +1,22 @@
 import { IS_UPWORK } from '../config'
 import { getVisit } from './journal'
 import { pdfFromJpeg } from './pdf'
-import { POSTER_H, POSTER_W, buildPosterModel, drawPoster, type MapItem } from './poster'
+import { POSTER_H, POSTER_W, buildPosterModel, drawPoster, posterText, type MapItem } from './poster'
 
 /** Fonts the poster draws with; waiting for them avoids a fallback-font print. */
 const FONTS = ['400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '500 20px "IBM Plex Mono"', '400 20px "IBM Plex Mono"']
 
 export async function renderPoster(items: readonly MapItem[]): Promise<HTMLCanvasElement> {
-  await Promise.all(FONTS.map((f) => document.fonts.load(f).catch(() => [])))
+  const model = buildPosterModel({ state: getVisit(), items, now: new Date(), nowMs: Date.now(), upwork: IS_UPWORK })
+  // Pass the poster's own text so the browser fetches the glyph subsets (e.g. latin-ext) it needs.
+  const text = posterText(model)
+  await Promise.all(FONTS.map((f) => document.fonts.load(f, text).catch(() => [])))
   await document.fonts.ready
   const canvas = document.createElement('canvas')
   canvas.width = POSTER_W
   canvas.height = POSTER_H
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas is not available')
-  const model = buildPosterModel({ state: getVisit(), items, now: new Date(), nowMs: Date.now(), upwork: IS_UPWORK })
   drawPoster(ctx, model)
   return canvas
 }

@@ -1150,6 +1150,9 @@ a:hover {
   box-shadow:
     inset 0 -0.05em 0 rgb(0 0 0 / calc(var(--lp, 0) * 0.5)),
     0 1px 0 rgb(255 255 255 / calc(var(--lp, 0) * 0.08));
+  will-change: auto;
+}
+.lp__sort.is-moving {
   will-change: transform;
 }
 .contact__links li:has(.contact__email) {
@@ -1219,7 +1222,7 @@ a:hover {
 .contact__print .contact__copy {
   margin-left: 0;
 }
-.contact__print .contact__copy:disabled {
+.contact__print .contact__copy[aria-disabled='true'] {
   opacity: 0.5;
   cursor: progress;
 }

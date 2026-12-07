@@ -12,8 +12,11 @@ export function mountPrint(footerInner: HTMLElement, loadItems: () => Promise<re
     b.setAttribute(attr, '')
     b.textContent = label
     b.setAttribute('aria-label', aria)
+    let busy = false
     b.addEventListener('click', async () => {
-      b.disabled = true
+      if (busy) return // aria-disabled, not disabled: keyboard focus stays on the button
+      busy = true
+      b.setAttribute('aria-disabled', 'true')
       try {
         const [{ downloadPoster }, items] = await Promise.all([import('./export'), loadItems()])
         await downloadPoster(items, format)
@@ -22,7 +25,8 @@ export function mountPrint(footerInner: HTMLElement, loadItems: () => Promise<re
         console.error(err)
         toast("Couldn't print the issue")
       } finally {
-        b.disabled = false
+        busy = false
+        b.removeAttribute('aria-disabled')
       }
     })
     return b

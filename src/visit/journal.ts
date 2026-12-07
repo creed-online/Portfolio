@@ -50,6 +50,11 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
+/** Work rows without a destination link to #latent; opening those is not opening a project. */
+export function rowOpensProject(href: string | null): boolean {
+  return !!href && !href.startsWith('#')
+}
+
 /** Validates the (untrusted) detail of a visit:embed event. Null when unusable. */
 export function parseEmbed(detail: unknown): EmbedRecord | null {
   if (!isObj(detail) || !isStr(detail.query)) return null
@@ -57,7 +62,8 @@ export function parseEmbed(detail: unknown): EmbedRecord | null {
   if (Array.isArray(detail.nearest)) {
     for (const m of detail.nearest) {
       if (isObj(m) && isStr(m.id) && isNum(m.score)) {
-        nearest.push({ id: m.id, title: isStr(m.title) ? m.title : m.id, score: m.score })
+        const id = m.id.slice(0, 120)
+        nearest.push({ id, title: isStr(m.title) ? m.title.slice(0, 120) : id, score: m.score })
       }
     }
   }
@@ -163,7 +169,10 @@ export function mountJournal(): void {
     (e) => {
       const target = e.target instanceof Element ? e.target : null
       const row = target?.closest<HTMLElement>('a.work__row[data-project-id]')
-      if (row?.dataset.projectId) return dispatch({ type: 'open', id: row.dataset.projectId })
+      if (row?.dataset.projectId) {
+        if (rowOpensProject(row.getAttribute('href'))) dispatch({ type: 'open', id: row.dataset.projectId })
+        return
+      }
       const paper = target?.closest<HTMLAnchorElement>('a.work__paper')
       const m = paper?.getAttribute('href')?.match(/work\/([^/]+)\/?$/)
       if (m) dispatch({ type: 'open', id: m[1] })

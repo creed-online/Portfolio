@@ -181,6 +181,14 @@ export function buildPosterModel(input: PosterInput): PosterModel {
   }
 }
 
+/** Every string the poster can draw, for font loading. */
+export function posterText(m: PosterModel): string {
+  return [
+    m.dateLine, m.headline, m.url, m.issue, m.duration, m.sectionsLine, m.query ?? '',
+    ...m.sectionLabels, ...m.opened, ...m.matches.map((x) => x.title), ...m.trail.map((t) => t.label),
+  ].join(' ')
+}
+
 // ---- text helpers ----
 
 /** Greedy word wrap. The last line gets an ellipsis if the text had to be cut. */

@@ -1,4 +1,4 @@
-import { STEP, blockVisibility, createSort, isSettled, nudge, step, type Sort } from './physics'
+import { STEP, blockVisibility, claimMount, createSort, resize, isSettled, nudge, step, type Sort } from './physics'
 import { STAMP_MS, stampText } from './stamp'
 
 /**
@@ -60,10 +60,9 @@ function buildBlocks(root: HTMLElement): { frag: DocumentFragment; letters: HTML
 }
 
 export function mountLetterpress(title: HTMLElement): void {
-  if (title.dataset.letterpress) return
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   if (reduced) return // static type: leave the heading as written
-  title.dataset.letterpress = ''
+  if (!claimMount(title.dataset)) return
 
   const { frag, letters, text } = buildBlocks(title)
   const sr = document.createElement('span')
@@ -88,13 +87,15 @@ export function mountLetterpress(title: HTMLElement): void {
       // The bounding box of a tilted block is centred on the block, so subtract the offset.
       p.cx = r.left + r.width / 2 - p.sort.x
       p.cy = r.top + r.height / 2 - p.sort.y
-      p.sort.w = p.el.offsetWidth
-      p.sort.h = p.el.offsetHeight
+      if (p.sort.w !== p.el.offsetWidth || p.sort.h !== p.el.offsetHeight) resize(p.sort, p.el.offsetWidth, p.el.offsetHeight)
     }
     dirty = false
   }
   window.addEventListener('scroll', () => (dirty = true), { passive: true })
   window.addEventListener('resize', () => (dirty = true), { passive: true })
+  // A web font swapping in changes the block sizes.
+  void document.fonts?.ready.then(() => (dirty = true))
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => (dirty = true)).observe(title)
 
   let raf = 0
   let last = 0
@@ -103,19 +104,18 @@ export function mountLetterpress(title: HTMLElement): void {
     const dt = Math.min(MAX_FRAME, (now - last) / 1000)
     last = now
     acc += dt
-    let moving = false
     while (acc >= STEP) {
       acc -= STEP
-      moving = false
-      for (const p of pieces) if (step(p.sort)) moving = true
+      for (const p of pieces) step(p.sort)
     }
     for (const p of pieces) {
       const s = p.sort
+      p.el.classList.toggle('is-moving', !isSettled(s))
       if (isSettled(s)) p.el.style.removeProperty('--lp')
       else p.el.style.setProperty('--lp', blockVisibility(s).toFixed(3))
       p.el.style.transform = isSettled(s) ? '' : `translate(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px) rotate(${s.a.toFixed(4)}rad)`
     }
-    raf = moving || pieces.some((p) => !isSettled(p.sort)) ? requestAnimationFrame(tick) : 0
+    raf = pieces.some((p) => !isSettled(p.sort)) ? requestAnimationFrame(tick) : 0
   }
   const wake = (): void => {
     if (raf) return
@@ -165,7 +165,6 @@ export function showStamp(anchor: HTMLElement, ok: boolean): void {
   const host = anchor.parentElement
   if (!host) return
   host.querySelectorAll('.stamp').forEach((n) => n.remove())
-  host.classList.add('has-stamp')
   const el = document.createElement('span')
   el.className = 'stamp'
   el.setAttribute('aria-hidden', 'true') // the toast already announces it
