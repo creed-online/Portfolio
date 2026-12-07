@@ -1060,8 +1060,9 @@ a:hover {
 }
 
 @media print {
+  /* Same selectors as the hiding rules (equal specificity, later wins). */
   .has-reveal .reveal,
-  .has-reveal .work__list .work__item {
+  .has-reveal .work__list.reveal .work__item {
     opacity: 1;
     filter: none;
     transform: none;

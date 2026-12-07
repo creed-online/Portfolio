@@ -45,6 +45,12 @@ describe('review fixes', () => {
     expect(css).toMatch(/\.masthead__nav a:focus-visible \{[^}]*outline-offset: -2px/)
   })
   it('print shows every revealed section', () => {
-    expect(css).toMatch(/@media print \{[^@]*\.has-reveal \.reveal[^}]*opacity: 1/)
+    const print = css.match(/@media print \{[\s\S]*?\n\}/)?.[0] ?? ''
+    // Every selector that hides something must appear, verbatim, in the print block (same specificity, later wins).
+    for (const sel of ['.has-reveal .reveal', '.has-reveal .work__list.reveal .work__item']) {
+      expect(css).toContain(`${sel} {`)
+      expect(print).toContain(sel)
+    }
+    expect(print).toContain('opacity: 1')
   })
 })
