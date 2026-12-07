@@ -84,8 +84,9 @@ describe('buildWorkRows', () => {
   it('names clusters and falls back to a dash for unknown ids', () => {
     expect(rows.map((r) => r.cluster)).toEqual(['LLM & Agents', 'Full Stack', '—', 'Full Stack'])
   })
-  it('finds neighbours among all items, skills and tools included', () => {
+  it('finds the nearest skill or tool, never another project', () => {
     expect(rows[0].neighbour).toBe('SKILL')
+    expect(rows[1].neighbour).toBe('TOOL') // mid1 is closer to old (a project) than to the tool
     expect(rows[3].neighbour).toBe('TOOL')
   })
   it('does not mutate the source items order', () => {
@@ -95,6 +96,12 @@ describe('buildWorkRows', () => {
 
 describe('work rows from the shipped data', () => {
   const data = validateEmbeddedData(JSON.parse(rawText))
+  it('names a different skill on most rows (not the same project every time)', () => {
+    const rows = buildWorkRows(data)
+    const projects = new Set(data.items.filter((i) => i.kind === 'project').map((i) => i.title))
+    for (const r of rows) expect(projects.has(r.neighbour), r.title).toBe(false)
+    expect(new Set(rows.map((r) => r.neighbour)).size).toBeGreaterThan(rows.length / 2)
+  })
   it('has one row per project, years descending, every neighbour another item', () => {
     const rows = buildWorkRows(data)
     expect(rows).toHaveLength(data.items.filter((i) => i.kind === 'project').length)
