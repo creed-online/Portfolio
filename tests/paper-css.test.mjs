@@ -62,3 +62,14 @@ describe('print craft', () => {
     }
   })
 })
+
+describe('paper layer: cleanup', () => {
+  const src = (f) => readFileSync(new URL(`../src/paper/${f}`, import.meta.url), 'utf8')
+  it('the visibility observer is disconnected by both disposers', () => {
+    expect(src('plates.ts')).toContain('io.disconnect()')
+    expect(src('plates.ts').match(/stopWatching\(\)/g)?.length).toBe(2)
+  })
+  it('mountPaper only runs once', () => {
+    expect(src('index.ts')).toMatch(/if \(mounted\) return\s+mounted = true/)
+  })
+})

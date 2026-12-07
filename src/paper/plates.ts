@@ -4,11 +4,14 @@ import { easeTo, plateTokens, lightDirection, plateOffset, plateTarget, scrollVe
 export const PLATE_SELECTOR = '.display-2, .contact__title'
 
 /** Headings that are currently on screen (an IntersectionObserver keeps the set; no API: everything counts). */
-function trackVisible(heads: HTMLElement[], onShow: (h: HTMLElement) => void): Set<HTMLElement> {
+function trackVisible(
+  heads: HTMLElement[],
+  onShow: (h: HTMLElement) => void,
+): { visible: Set<HTMLElement>; disconnect: () => void } {
   const visible = new Set<HTMLElement>()
   if (typeof IntersectionObserver === 'undefined') {
     for (const h of heads) visible.add(h)
-    return visible
+    return { visible, disconnect: () => {} }
   }
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
@@ -20,7 +23,7 @@ function trackVisible(heads: HTMLElement[], onShow: (h: HTMLElement) => void): S
     }
   })
   for (const h of heads) io.observe(h)
-  return visible
+  return { visible, disconnect: () => io.disconnect() }
 }
 
 /** Wraps every word of the heading's text in a span carrying `data-plate`; CSS draws the plate from it. */
@@ -67,7 +70,7 @@ export function mountPlates(gain: number, doc: Document = document): () => void 
     h.style.setProperty('--plate-x', px)
     h.style.setProperty('--plate-y', py)
   }
-  const visible = trackVisible(heads, write)
+  const { visible, disconnect: stopWatching } = trackVisible(heads, write)
   let spring: Spring = { pos: 0, vel: 0 }
   let lastY = window.scrollY
   let lastT = performance.now()
@@ -114,6 +117,7 @@ export function mountPlates(gain: number, doc: Document = document): () => void 
   }
   window.addEventListener('scroll', onScroll, { passive: true })
   return () => {
+    stopWatching()
     window.removeEventListener('scroll', onScroll)
     if (raf) cancelAnimationFrame(raf)
   }
@@ -134,7 +138,7 @@ export function mountHeadingLight(doc: Document = document): () => void {
     h.style.setProperty('--lx', lx)
     h.style.setProperty('--ly', ly)
   }
-  const visible = trackVisible(heads, write)
+  const { visible, disconnect: stopWatching } = trackVisible(heads, write)
   const flush = (): void => {
     raf = 0
     const d = lightDirection(mx, my, window.innerWidth, window.innerHeight)
@@ -149,6 +153,7 @@ export function mountHeadingLight(doc: Document = document): () => void {
   }
   window.addEventListener('pointermove', onMove, { passive: true })
   return () => {
+    stopWatching()
     window.removeEventListener('pointermove', onMove)
     if (raf) cancelAnimationFrame(raf)
   }

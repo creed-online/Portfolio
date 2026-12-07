@@ -1170,6 +1170,8 @@ html.has-paper-gl::before {
 }
 .has-plate .plate-word::before {
   content: attr(data-plate);
+  /* Empty alt text: the plate is decoration, so screen readers don't read every word twice. */
+  content: attr(data-plate) / '';
   position: absolute;
   left: 0;
   top: 50%; /* the span's box is the font's content area, not the line box: centre on it */

@@ -5,7 +5,12 @@ import { mountHeadingLight, mountPlates } from './plates'
  * "Print craft": misregistered plates, a diffusion trail and raking light on the paper.
  * Loaded lazily after first paint (see main.ts), so none of this is in the main chunk's critical path.
  */
+let mounted = false
+
+/** Mounts the paper layer once; later calls do nothing (no second listener or canvas). */
 export function mountPaper(): void {
+  if (mounted) return
+  mounted = true
   const mq = (q: string) => typeof matchMedia === 'function' && matchMedia(q).matches
   const probe = document.createElement('canvas')
   const features = paperFeatures({
