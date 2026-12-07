@@ -1,0 +1,4 @@
+# Both only matter for Node-side use of onnxruntime / protobuf; the site runs transformers.js in the browser.
+allowBuilds:
+  onnxruntime-node: false
+  protobufjs: false
