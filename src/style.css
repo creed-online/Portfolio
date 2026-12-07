@@ -701,6 +701,20 @@ a:hover {
 .contrib__fig {
   margin: 0;
   min-width: 0;
+  /* Graph (or 3D view) on top; the toggle and the caption share the row under the rule.
+     The figcaption stays a direct child of the figure, as HTML requires. */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 24px;
+}
+.contrib__graph,
+.contrib__3d {
+  flex: 0 0 100%;
+  min-width: 0;
+  margin-bottom: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
 }
 .contrib__graph {
   overflow-x: auto;
@@ -739,19 +753,44 @@ a:hover {
   text-transform: uppercase;
   fill: var(--muted-2);
 }
+.contrib__3d {
+  position: relative;
+  min-height: 120px;
+}
+.contrib__3d[hidden],
+.contrib__graph[hidden],
+.contrib__toggle[hidden] {
+  display: none;
+}
+.contrib__canvas {
+  display: block;
+  max-width: 100%;
+  cursor: grab;
+  touch-action: pan-y; /* vertical swipes still scroll the page; horizontal drags rotate */
+}
+.contrib__canvas:active {
+  cursor: grabbing;
+}
+.contrib__toggle {
+  min-height: 28px;
+  padding: 4px 8px;
+}
+.contrib__toggle[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
 .contrib__error {
   margin: 0;
   font-size: 15px;
   color: var(--muted);
 }
 .contrib__caption {
+  flex: 1 1 0;
+  min-width: 260px;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px 24px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
   font: 400 11px/1.4 var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.08em;
