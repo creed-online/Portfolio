@@ -29,10 +29,12 @@ describe('print craft', () => {
     expect(gl).toMatch(/onResize[\s\S]{0,120}requestAnimationFrame/)
     expect(gl).toContain('cancelAnimationFrame(resizeRaf)')
   })
+  // Any block for this media query may do it (other features add their own print blocks later in the file).
   const hides = (media) => {
-    const block = css.slice(css.lastIndexOf(media)).replace(/\r\n/g, '\n')
-    const body = block.slice(0, block.indexOf('}\n}'))
-    return ['.has-plate .plate-word::before', '.paper-gl', 'html::before'].every((s) => body.includes(s)) && body.includes('display: none')
+    const bodies = css.replace(/\r\n/g, '\n').split(media).slice(1).map((b) => b.slice(0, b.indexOf('}\n}')))
+    return bodies.some(
+      (body) => ['.has-plate .plate-word::before', '.paper-gl', 'html::before'].every((s) => body.includes(s)) && body.includes('display: none'),
+    )
   }
   it('@media print hides the plates, the canvas and the paper fibre', () => {
     expect(hides('@media print {')).toBe(true)

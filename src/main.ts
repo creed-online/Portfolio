@@ -90,6 +90,7 @@ async function mountPortraitLazy(): Promise<void> {
   hide()
 }
 
+let figureHandle: FigureHandle | null = null
 let figurePromise: Promise<FigureHandle | null> | null = null
 
 /** Mounts Fig. 1 once (loads three.js and the figure module on first call). */
@@ -98,10 +99,11 @@ function ensureFigure(): Promise<FigureHandle | null> {
     const host = document.querySelector<HTMLElement>('#figure-1')
     if (!host) return null
     const [{ mountFigure }, data] = await Promise.all([import('./figure'), embeddedData])
-    return mountFigure(host, data, {
+    figureHandle = mountFigure(host, data, {
       flattenButton: document.querySelector<HTMLButtonElement>('[data-flatten-3d]'),
       caption: document.querySelector<HTMLElement>('[data-latent-caption]'),
     })
+    return figureHandle
   })().catch((err: unknown) => {
     console.error(err)
     figurePromise = null // let a later attempt retry
@@ -160,6 +162,17 @@ function wirePlayButton(): void {
   })
 }
 
+/** Attention threads (About phrases -> related work rows and Fig. 1 dots): lazy, after the data is in. */
+async function mountAttentionLazy(): Promise<void> {
+  if (!document.querySelector('[data-attn]')) return
+  const [data, mod, res] = await Promise.all([embeddedData, import('./attention'), fetch(base + 'data/attention.json')])
+  if (!res.ok) return
+  const att = mod.validateAttention(await res.json(), new Set(data.items.map((it) => it.id)))
+  if (!att) return
+  const titles = new Map(data.items.map((it) => [it.id, it.title] as const))
+  mod.mountAttention(att, { titles, dot: (id) => figureHandle?.screenPoint(id) ?? null })
+}
+
 /** Runs after first paint, when the browser has a quiet moment (or after 1.5 s at the latest). */
 function whenIdle(fn: () => void): void {
   const run = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200))
@@ -189,6 +202,7 @@ function boot(): void {
   const footerInner = document.querySelector<HTMLElement>('.contact__inner')
   if (footerInner) mountPrint(footerInner, () => embeddedData.then((d) => d.items), toast)
   mountReveal()
+  mountAttentionLazy().catch((err: unknown) => console.warn(err))
   whenIdle(() => import('./paper').then((m) => m.mountPaper()).catch((err: unknown) => console.warn(err)))
 
   embeddedData.then(renderData).catch((err: unknown) => {

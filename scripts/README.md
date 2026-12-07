@@ -15,6 +15,10 @@ Cluster names default to the most frequent tag in each cluster. To override,
 edit `scripts/cluster_names.json` (`{"0": "Name", ...}`, cluster index -> name)
 and re-run. Cluster indexes depend on the seed and data, so re-check after edits.
 
+## attention.py
+
+`python scripts/attention.py` writes `public/data/attention.json`: the top-3 items (cosine, same MiniLM model as embed.py) for each About phrase marked with `data-attn` in index.html. Phrase texts live in `PHRASES`; keep them identical to the markup (tests/attention-data.test.mjs checks).
+
 ## Browser embedding check (Fig. 1b, "You, embedded")
 
 `node scripts/check-browser-embeddings.mjs [q8|fp32] [count]` embeds item texts with transformers.js

@@ -99,6 +99,8 @@ export interface FigureHandle {
   startGame(): Promise<void>
   /** Flatten to the 2D map (true) or go back to the 3D orbit (false); returns whether it is flat now. No-op on the SVG fallback. */
   setFlat(flat: boolean): boolean
+  /** Viewport position (CSS px) of an item's dot, or null if unknown or behind the camera. */
+  screenPoint(id: string): { x: number; y: number } | null
 }
 
 const PICK_RADIUS_PX = 14
@@ -1765,6 +1767,13 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       return runSearch(q)
     },
     focusItem,
+    screenPoint(id: string): { x: number; y: number } | null {
+      const i = indexOf(id)
+      const p = i < 0 ? null : screen[i]
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.depth < -1 || p.depth > 1) return null
+      const r = canvasLayer.getBoundingClientRect()
+      return { x: r.left + p.x, y: r.top + p.y }
+    },
     focusSearch(): void {
       input.focus({ preventScroll: true })
       input.select()
