@@ -1131,3 +1131,69 @@ a:hover {
 .play-nn[aria-disabled='true']:focus-visible {
   background: transparent;
 }
+
+/* ---- Print craft (src/paper): plates, lit paper, trail. All of it sits behind or inside the text. ---- */
+
+/* Static paper fibre: the baseline on phones, with reduced motion and without WebGL. The WebGL canvas
+   replaces it (html.has-paper-gl). Fixed and behind the content, so the ink footer covers it. */
+html::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .55' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .07 0 0 0 0 .06 0 0 0 0 .05 0 0 0 1.6 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+html.has-paper-gl::before {
+  display: none;
+}
+.paper-gl {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Misregistered plates: an infrared copy behind the ink, nudged by scroll speed (JS sets --plate-x/y). */
+.has-plate {
+  position: relative;
+  isolation: isolate;
+}
+.has-plate > .plate {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  mix-blend-mode: multiply;
+  opacity: 0.85;
+  text-shadow: none;
+  transform: translate3d(var(--plate-x, 0px), var(--plate-y, 0px), 0);
+}
+.has-plate > .plate,
+.has-plate > .plate * {
+  color: var(--infrared) !important;
+}
+/* On the ink footer a multiply would vanish: lay the plate on plainly. */
+.contact .has-plate > .plate {
+  mix-blend-mode: normal;
+  opacity: 0.55;
+}
+
+/* Debossed headings: a pressed-in edge tied to the light direction (--lx/--ly, set from the pointer). */
+.display-2 {
+  text-shadow:
+    calc(var(--lx, -0.6) * -1px) calc(var(--ly, -0.8) * -1px) 0 rgba(255, 255, 255, 0.55),
+    calc(var(--lx, -0.6) * 0.7px) calc(var(--ly, -0.8) * 0.7px) 0 rgba(18, 18, 18, 0.12);
+}
+@media print {
+  .has-plate > .plate,
+  .paper-gl,
+  html::before {
+    display: none;
+  }
+}

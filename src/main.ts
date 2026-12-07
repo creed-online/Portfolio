@@ -154,6 +154,13 @@ function wirePlayButton(): void {
   })
 }
 
+/** Runs after first paint, when the browser has a quiet moment (or after 1.5 s at the latest). */
+function whenIdle(fn: () => void): void {
+  const run = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200))
+  if (document.readyState === 'complete') run()
+  else addEventListener('load', run, { once: true })
+}
+
 function boot(): void {
   initPortraitFallback()
   wireSearchShortcut()
@@ -171,6 +178,7 @@ function boot(): void {
     mountCopyEmail(links, CONTACT.email)
   }
   mountReveal()
+  whenIdle(() => import('./paper').then((m) => m.mountPaper()).catch((err: unknown) => console.warn(err)))
 
   embeddedData.then(renderData).catch((err: unknown) => {
     console.error(err)
