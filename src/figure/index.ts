@@ -62,7 +62,10 @@ import {
   fmtScore,
   focusDetail,
   loadingText,
+  LOAD_TIMEOUT_MS,
   LOADING_TEXT,
+  raceTimeout,
+  TIMED_OUT,
   TOP_K,
   youCaption,
   youStatus,
@@ -930,17 +933,26 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   /** Embed the sentence (loading the model on first use), then drop the dot in. */
   async function embedYou(raw: string): Promise<void> {
     const q = raw.trim()
-    if (!canEmbed(q) || game || vm.busy || disposed) return
+    if (!canEmbed(q) || disposed) return
+    if (game || vm.busy) {
+      status.textContent = 'Finish or leave the game to embed a sentence.'
+      return
+    }
     const seq = ++embedSeq
     embedding = true
     setHintNote(LOADING_TEXT)
-    status.textContent = 'Loading the embedding model, 23 MB, once.'
+    status.textContent = 'Loading the embedding model, about 23 MB plus the runtime, once.'
     let embedder: Embedder | null = null
     try {
       const mod = await import('./you-model')
-      embedder = await mod.loadEmbedder((pct) => {
-        if (seq === embedSeq && !disposed) setHintNote(loadingText(pct))
-      })
+      const loaded = await raceTimeout(
+        mod.loadEmbedder((pct) => {
+          if (seq === embedSeq && !disposed) setHintNote(loadingText(pct))
+        }),
+        LOAD_TIMEOUT_MS,
+      )
+      // On timeout the load keeps going (it is cached), so the next try can use it.
+      embedder = loaded === TIMED_OUT ? null : loaded
     } catch {
       embedder = null // offline, blocked or an old browser: keyword fallback below
     }
@@ -1178,8 +1190,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     flightTitle.textContent = c.title
     flightSummary.textContent = c.summary
     flightSim.textContent = c.similarity
-    flightPrev.disabled = flight.at === 0
-    flightNext.disabled = flight.at === flight.stops.length - 1
+    // aria-disabled (not disabled) keeps focus on the button at either end.
+    flightPrev.setAttribute('aria-disabled', String(flight.at === 0))
+    flightNext.setAttribute('aria-disabled', String(flight.at === flight.stops.length - 1))
     flightAuto.setAttribute('aria-pressed', String(flight.auto))
     flightAuto.textContent = flight.auto ? '❚❚ auto' : '▶ auto'
     status.textContent = stopStatus(c)
@@ -1236,7 +1249,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function stepFlight(dir: 1 | -1): void {
-    if (flight) goToStop(stepIndex(flight.at, dir, flight.stops.length))
+    if (!flight) return
+    if ((dir < 0 && flight.at === 0) || (dir > 0 && flight.at === flight.stops.length - 1)) return
+    goToStop(stepIndex(flight.at, dir, flight.stops.length))
   }
 
   /** Leave the fly-through: the dimming goes at once, the camera eases back (cut for reduced motion or `instant`). */
@@ -1301,6 +1316,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function onFlightKey(e: KeyboardEvent): void {
+    // Only while focus is in the figure or on the page body, so the rest of the page keeps its keys.
+    const tgt = e.target as Node | null
+    if (tgt && tgt !== document.body && !root.contains(tgt)) return
     if (e.key === 'Escape') {
       e.preventDefault()
       exitFlight()
@@ -1569,6 +1587,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       : new IntersectionObserver(
           (entries) => {
             for (const en of entries) visibleRatio = en.isIntersecting ? en.intersectionRatio || 0.01 : 0
+            if (visibleRatio === 0 && flight) exitFlight(true)
             if (running()) wake()
           },
           { threshold: [0, 0.25, 0.5] },

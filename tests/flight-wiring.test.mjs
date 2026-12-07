@@ -23,3 +23,17 @@ describe('Fly-through wiring', () => {
     expect(read('src/figure/figure.css')).toMatch(/\.fig1__plot \{[^}]*touch-action: pan-y/)
   })
 })
+
+describe('Fly-through a11y follow-ups', () => {
+  const idx = read('src/figure/index.ts')
+  it('uses aria-disabled on prev/next and guards the ends in stepFlight', () => {
+    expect(idx).not.toContain('flightPrev.disabled')
+    expect(idx).toContain("flightPrev.setAttribute('aria-disabled'")
+    expect(idx).toMatch(/function stepFlight[\s\S]*flight\.at === 0[\s\S]*return/)
+    expect(read('src/figure/figure.css')).toContain("[aria-disabled='true']")
+  })
+  it('scopes keys to the figure and ends the flight when it leaves the viewport', () => {
+    expect(idx).toContain('!root.contains(tgt)')
+    expect(idx).toContain('if (visibleRatio === 0 && flight) exitFlight(true)')
+  })
+})

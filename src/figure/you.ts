@@ -15,8 +15,10 @@ export const EVENT_EMBED = 'visit:embed'
 export const EVENT_FOCUS = 'visit:focus'
 export const EVENT_UNEMBED = 'visit:unembed'
 export const MODEL_ID = 'Xenova/all-MiniLM-L6-v2'
-/** Honest loading line (the quantized weights are ~23 MB, fetched once and cached by the browser). */
-export const LOADING_TEXT = 'loading model · 23 MB · once'
+/** Honest loading line: ~23 MB of quantized weights plus the ONNX runtime (jsDelivr), fetched once and cached by the browser. */
+export const LOADING_TEXT = 'loading model · ~23 MB + runtime · once'
+/** Give up waiting for the model after this long and use the keyword fallback (the load keeps going). */
+export const LOAD_TIMEOUT_MS = 18_000
 export const MIN_QUERY_CHARS = 3
 
 export interface YouItem {
@@ -165,6 +167,25 @@ export function canEmbed(query: string): boolean {
   return query.trim().length >= MIN_QUERY_CHARS
 }
 
+export const TIMED_OUT: unique symbol = Symbol('timed out')
+
+/** Resolves with `p`, or TIMED_OUT after `ms`. `p` is left running, so a slow load can still finish for next time. */
+export function raceTimeout<T>(p: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => resolve(TIMED_OUT), ms)
+    p.then(
+      (v) => {
+        clearTimeout(t)
+        resolve(v)
+      },
+      (e: unknown) => {
+        clearTimeout(t)
+        reject(e)
+      },
+    )
+  })
+}
+
 export const fmtScore = (s: number): string => s.toFixed(2)
 
 /** The Fig. 1b caption as plain text: label and body. */
@@ -206,7 +227,7 @@ export function dispatchVisit(target: EventTarget, type: string, detail: unknown
   target.dispatchEvent(new CustomEvent(type, { detail }))
 }
 
-/** Loading line while the weights stream in: "loading model · 23 MB · once" or with a percentage. */
+/** Loading line while the weights stream in, with a percentage when known. */
 export function loadingText(percent: number | null): string {
   return percent === null || !Number.isFinite(percent) ? LOADING_TEXT : `${LOADING_TEXT} · ${Math.min(100, Math.max(0, Math.round(percent)))}%`
 }

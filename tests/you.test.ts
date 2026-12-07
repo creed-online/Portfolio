@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   canEmbed,
   computeYou,
@@ -9,6 +9,8 @@ import {
   EVENT_FOCUS,
   focusDetail,
   keywordResult,
+  raceTimeout,
+  TIMED_OUT,
   keywordScores,
   loadingText,
   LOADING_TEXT,
@@ -154,8 +156,8 @@ describe('caption, status, loading text', () => {
   })
   it('loading line is honest and takes a percentage', () => {
     expect(loadingText(null)).toBe(LOADING_TEXT)
-    expect(LOADING_TEXT).toBe('loading model · 23 MB · once')
-    expect(loadingText(41.6)).toBe('loading model · 23 MB · once · 42%')
+    expect(LOADING_TEXT).toBe('loading model · ~23 MB + runtime · once')
+    expect(loadingText(41.6)).toBe('loading model · ~23 MB + runtime · once · 42%')
     expect(loadingText(250)).toContain('100%')
   })
 })
@@ -180,5 +182,24 @@ describe('visit events', () => {
     expect(got).toEqual([[EVENT_FOCUS, { id: 'azure' }], [EVENT_EMBED, { query: 'x' }]])
     expect(EVENT_EMBED).toBe('visit:embed')
     expect(EVENT_FOCUS).toBe('visit:focus')
+  })
+})
+
+describe('raceTimeout', () => {
+  it('times out on a load that never resolves, then the keyword fallback still answers', async () => {
+    vi.useFakeTimers()
+    try {
+      const never = new Promise<never>(() => {})
+      const raced = raceTimeout(never, 18_000)
+      vi.advanceTimersByTime(18_000)
+      expect(await raced).toBe(TIMED_OUT)
+      expect((await computeYou('a voice agent', items, null))?.approximate).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it('passes through a value or error that arrives in time', async () => {
+    expect(await raceTimeout(Promise.resolve(5), 1000)).toBe(5)
+    await expect(raceTimeout(Promise.reject(new Error('x')), 1000)).rejects.toThrow('x')
   })
 })

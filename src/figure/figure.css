@@ -1158,7 +1158,7 @@
   cursor: pointer;
 }
 
-.fig1__flight-btn:hover:not(:disabled),
+.fig1__flight-btn:hover:not([aria-disabled='true']),
 .fig1__flight-btn:focus-visible {
   background: var(--fig-ink);
   color: var(--fig-paper);
@@ -1169,7 +1169,7 @@
   border-color: var(--fig-hot);
 }
 
-.fig1__flight-btn:disabled {
+.fig1__flight-btn[aria-disabled='true'] {
   opacity: 0.35;
   cursor: default;
 }
