@@ -5,6 +5,7 @@ import { depthFade, depthNorm, FAR_ALPHA, FAR_SCALE, type EdgeAnchor } from './o
 import { fitDistanceFactor, MARGINS, worldFit, type WorldFit } from './fit'
 import type { Rotation } from './rotation'
 import { HOT_RING_PX, INFRARED, INK, PAPER, RING_WIDTH_PX, type PointStyles } from './styles'
+import { FLIGHT_ZOOM } from './flight'
 import type { FigureView } from './view'
 
 export const FOV_DEG = 25
@@ -133,6 +134,7 @@ export class GLView implements FigureView {
   private readonly boxMid = [0, 0, 0]
   private readonly fx = { scale: 1, alpha: 1 }
   private depthAmount = 1
+  private readonly flightCam = { on: false, fx: 0, fy: 0, fz: 0, amount: 0 }
   private readonly zScreen: ScreenPoint = { x: 0, y: 0, depth: 0 }
   readonly fade: Float32Array
   readonly clusterFade: Float32Array
@@ -311,6 +313,17 @@ export class GLView implements FigureView {
     this.material.uniforms.uAmount.value = this.depthAmount
   }
 
+  setFlight(f: { fx: number; fy: number; fz: number; amount: number } | null): void {
+    const c = this.flightCam
+    c.on = f !== null
+    if (f) {
+      c.fx = f.fx
+      c.fy = f.fy
+      c.fz = f.fz
+      c.amount = f.amount
+    }
+  }
+
   setStyles(s: PointStyles): void {
     ;(this.attrs.fill.array as Float32Array).set(s.fill)
     ;(this.attrs.hot.array as Float32Array).set(s.hot)
@@ -322,6 +335,23 @@ export class GLView implements FigureView {
 
   local(i: number): readonly number[] {
     return this.locals[i]
+  }
+
+  private readonly tmp = [0, 0, 0]
+
+  private toLocal(p: readonly number[], out: number[]): number[] {
+    out[0] = p[0] * this.fit.sx
+    out[1] = p[1] * this.fit.sy
+    out[2] = (p[2] ?? 0) * this.fit.sz * DEPTH_SPAN
+    return out
+  }
+
+  localOf(position: readonly number[]): readonly number[] {
+    return this.toLocal(position, [0, 0, 0])
+  }
+
+  projectPosition(position: readonly number[], out: ScreenPoint): void {
+    projectToScreen(this.toLocal(position, this.tmp), this.mvp.elements, this.width, this.height, out)
   }
 
   frame(rotation: Rotation, items: ScreenPoint[], clusters: ScreenPoint[]): void {
@@ -353,6 +383,18 @@ export class GLView implements FigureView {
       this.world[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
     }
     this.camera.position.z = DISTANCE * fitDistanceFactor(this.world, this.locals.length + 8, this.fit, DISTANCE)
+    // Fly-through: slide the camera over the focus point and move in. The camera keeps looking straight
+    // down -z, so the cloud's own rotation (set by the figure) is what turns it towards the stop.
+    const fc = this.flightCam
+    if (fc.on && fc.amount > 0) {
+      const a = fc.amount
+      this.camera.position.x = (m[0] * fc.fx + m[4] * fc.fy + m[8] * fc.fz + m[12]) * a
+      this.camera.position.y = (m[1] * fc.fx + m[5] * fc.fy + m[9] * fc.fz + m[13]) * a
+      this.camera.position.z /= 1 + (FLIGHT_ZOOM - 1) * a
+    } else {
+      this.camera.position.x = 0
+      this.camera.position.y = 0
+    }
     this.camera.updateMatrixWorld()
     this.mvp.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).multiply(this.group.matrixWorld)
     const e = this.mvp.elements

@@ -9,7 +9,10 @@ import { loadEmbeddedData, type EmbeddedData } from './data/projects'
 import { contactLinks, renderContact } from './ui/contact'
 import { initDenoiseHook } from './games/denoise/hook'
 import type { FigureHandle } from './figure'
-import { mountCopyEmail } from './ui/copy'
+import { mountCopyEmail, toast } from './ui/copy'
+import { mountJournal } from './visit/journal'
+import { mountPrint } from './visit/print'
+import { mountLetterpress, showStamp } from './letterpress'
 import { mountReveal } from './ui/reveal'
 import { figLetter, mountWorkPreview, type PreviewEntry } from './ui/preview'
 import { buildWorkRows, latentCaption, renderLatentIndex, renderWorkRows } from './ui/work'
@@ -95,7 +98,10 @@ function ensureFigure(): Promise<FigureHandle | null> {
     const host = document.querySelector<HTMLElement>('#figure-1')
     if (!host) return null
     const [{ mountFigure }, data] = await Promise.all([import('./figure'), embeddedData])
-    return mountFigure(host, data, { flattenButton: document.querySelector<HTMLButtonElement>('[data-flatten-3d]') })
+    return mountFigure(host, data, {
+      flattenButton: document.querySelector<HTMLButtonElement>('[data-flatten-3d]'),
+      caption: document.querySelector<HTMLElement>('[data-latent-caption]'),
+    })
   })().catch((err: unknown) => {
     console.error(err)
     figurePromise = null // let a later attempt retry
@@ -162,6 +168,7 @@ function whenIdle(fn: () => void): void {
 }
 
 function boot(): void {
+  mountJournal()
   initPortraitFallback()
   wireSearchShortcut()
   wirePlayButton()
@@ -175,8 +182,12 @@ function boot(): void {
   const links = document.querySelector<HTMLElement>('[data-contact-links]')
   if (links) {
     renderContact(links, contactLinks(CONTACT, base))
-    mountCopyEmail(links, CONTACT.email)
+    mountCopyEmail(links, CONTACT.email, (ok, btn) => showStamp(btn, ok))
   }
+  const heading = document.querySelector<HTMLElement>('.contact__title')
+  if (heading) mountLetterpress(heading)
+  const footerInner = document.querySelector<HTMLElement>('.contact__inner')
+  if (footerInner) mountPrint(footerInner, () => embeddedData.then((d) => d.items), toast)
   mountReveal()
   whenIdle(() => import('./paper').then((m) => m.mountPaper()).catch((err: unknown) => console.warn(err)))
 

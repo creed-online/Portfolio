@@ -900,3 +900,280 @@
     flex: none;
   }
 }
+
+/* "You, embedded": the visitor's sentence as an infrared dot, threads to its three nearest items. */
+.fig1__you {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fig1__you[hidden] {
+  display: none;
+}
+
+.fig1__you-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fig1__you-lines line {
+  stroke: var(--fig-hot);
+  stroke-width: 1;
+  fill: none;
+}
+
+.fig1__you-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.fig1__you-core {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--fig-hot);
+  border: 2px solid var(--fig-ink);
+}
+
+.fig1__you-tag,
+.fig1__you-score {
+  position: absolute;
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.fig1__you-tag {
+  left: 14px;
+  top: -9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 0 5px;
+  color: var(--fig-hot);
+  background: var(--fig-ink);
+}
+
+.fig1__you-score {
+  left: 0;
+  top: 0;
+  padding: 0 3px;
+  color: var(--fig-hot);
+  background: var(--fig-paper);
+}
+
+.fig1__you-remove {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fig-hot);
+  font: 500 13px/16px var(--fig-mono);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.fig1__you-remove:hover,
+.fig1__you-remove:focus-visible {
+  background: var(--fig-hot);
+  color: var(--fig-ink);
+}
+
+/* The drop: the dot falls in from above, the threads draw in after it lands. */
+.fig1__you.is-dropping .fig1__you-core {
+  animation: fig1-you-drop 0.6s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+
+.fig1__you.is-dropping .fig1__you-lines,
+.fig1__you.is-dropping .fig1__you-score,
+.fig1__you.is-dropping .fig1__you-tag,
+.fig1__you.is-dropping .fig1__you-remove {
+  animation: fig1-you-fade 0.35s ease-out 0.5s both;
+}
+
+@keyframes fig1-you-drop {
+  from {
+    transform: translateY(-70px) scale(2.2);
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes fig1-you-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fig1__you.is-dropping .fig1__you-core,
+  .fig1__you.is-dropping .fig1__you-lines,
+  .fig1__you.is-dropping .fig1__you-score,
+  .fig1__you.is-dropping .fig1__you-tag,
+  .fig1__you.is-dropping .fig1__you-remove {
+    animation: none;
+  }
+}
+
+.fig1__hint-embed,
+.fig1__you-clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--fig-hot);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.fig1.is-playing .fig1__you {
+  display: none;
+}
+
+/* Fly-through: a small editorial card per stop, bottom left of the plot. */
+.fig1__card-fly,
+.fig1__list-fly {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fig-ink);
+  font: 500 11px/1.2 var(--fig-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-decoration-color: var(--fig-hot);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.fig1__card-fly {
+  display: block;
+  margin-top: 8px;
+}
+
+.fig1__card-fly[hidden] {
+  display: none;
+}
+
+.fig1__flight {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 2;
+  width: min(320px, calc(100% - 28px));
+  padding: 10px 12px 12px;
+  background: var(--fig-paper);
+  border: 1.5px solid var(--fig-ink);
+  pointer-events: auto;
+}
+
+.fig1__flight[hidden] {
+  display: none;
+}
+
+.fig1__flight p {
+  margin: 0;
+}
+
+.fig1__flight-kicker,
+.fig1__flight-sim {
+  font-family: var(--fig-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fig-muted-2);
+}
+
+.fig1__flight-sim {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  color: var(--fig-hot);
+  background: var(--fig-ink);
+  width: fit-content;
+  padding: 0 5px;
+  margin-top: 6px;
+}
+
+.fig1__flight-title {
+  margin-top: 2px;
+  font-family: var(--fig-serif);
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.fig1__flight-summary {
+  margin-top: 4px;
+  font-family: var(--fig-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--fig-muted-2);
+}
+
+.fig1__flight-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.fig1__flight-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1.5px solid var(--fig-ink);
+  border-radius: 0;
+  background: var(--fig-paper);
+  color: var(--fig-ink);
+  font: 500 11px/1 var(--fig-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.fig1__flight-btn:hover:not([aria-disabled='true']),
+.fig1__flight-btn:focus-visible {
+  background: var(--fig-ink);
+  color: var(--fig-paper);
+}
+
+.fig1__flight-btn[aria-pressed='true'] {
+  background: var(--fig-hot);
+  border-color: var(--fig-hot);
+}
+
+.fig1__flight-btn[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fig1.is-playing .fig1__flight {
+  display: none;
+}

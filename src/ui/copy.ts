@@ -38,7 +38,11 @@ export function toast(message: string): void {
 }
 
 /** Adds the copy button after the email link in the footer list. */
-export function mountCopyEmail(list: HTMLElement, email: string | undefined): void {
+export function mountCopyEmail(
+  list: HTMLElement,
+  email: string | undefined,
+  onResult?: (ok: boolean, button: HTMLElement) => void,
+): void {
   const link = list.querySelector<HTMLAnchorElement>('a[data-contact="email"]')
   if (!email || !link || list.querySelector('[data-copy-email]')) return
   const btn = document.createElement('button')
@@ -50,6 +54,7 @@ export function mountCopyEmail(list: HTMLElement, email: string | undefined): vo
   btn.addEventListener('click', async () => {
     const ok = await copyText(email, navigator.clipboard)
     toast(ok ? 'Email copied ✓' : `Couldn't copy. It's ${email}`)
+    onResult?.(ok, btn)
   })
   link.after(btn)
 }
