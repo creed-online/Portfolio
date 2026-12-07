@@ -13,9 +13,7 @@ uniform float uFade;
 uniform float uOpacity;
 uniform float uStartScale;
 uniform float uAspect;    // frame width / height
-uniform vec2 uRot;        // (about x, about y) radians: pointer tilt plus fly-in swing
-uniform float uHold;      // 0..1: landed dots stay visible while tilted (crisp image fades out)
-uniform float uRestAlpha;
+uniform vec2 uRot;        // (about x, about y) radians: fly-in swing of the relief
 
 attribute vec3 aStart;
 attribute float aSize;
@@ -51,8 +49,7 @@ void main() {
 
   gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
   gl_PointSize = max(aSize * uWidthPx * mix(uStartScale, 1.0, e) * persp, 1.0);
-  float flight = uOpacity * (1.0 - clamp((local - uFadeAfter) / uFade, 0.0, 1.0));
-  vAlpha = max(flight, uHold * e * uRestAlpha);
+  vAlpha = uOpacity * (1.0 - clamp((local - uFadeAfter) / uFade, 0.0, 1.0));
 }
 `
 

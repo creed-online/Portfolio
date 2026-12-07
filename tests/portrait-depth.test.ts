@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import rawDots from '../public/portrait/portrait-dots.json?raw'
 import { parseDots, type DotsFile } from '../src/portrait/dots'
 import {
-  FLAT, RELIEF, TILT, crispWithTilt, depthFromSize, dotDepth, dotHold, easeTilt, flySwing, levelBrightness,
+  CARD, FLAT, RELIEF, TILT, cardShadow, cardTransform, depthFromSize, dotDepth, easeTilt, flySwing, levelBrightness,
   tiltEnabled, tiltFromOrientation, tiltFromPointer, tiltSettled,
 } from '../src/portrait/depth'
 import { vertexShader } from '../src/portrait/shaders'
@@ -80,13 +80,26 @@ describe('easing and hold', () => {
     const b = easeTilt(FLAT, { x: 1, y: 1 }, 16)
     expect(a.x).toBeCloseTo(b.x)
   })
-  it('hold: 0 flat, 1 once tilted past holdAt, crisp fades inversely', () => {
-    expect(dotHold(FLAT)).toBe(0)
-    expect(dotHold(tiltFromPointer(1, 0.5))).toBe(1)
-    expect(dotHold(tiltFromPointer(0.5 + 0.5 * TILT.holdAt * 0.5, 0.5))).toBeGreaterThan(0)
-    expect(crispWithTilt(1, 0)).toBe(1)
-    expect(crispWithTilt(1, 1)).toBe(0)
-    expect(crispWithTilt(0.5, 0.5)).toBe(0.25)
+})
+
+describe('card tilt css', () => {
+  it('flat tilt has zero rotation and no shadow alpha', () => {
+    expect(cardTransform(FLAT)).toContain(`perspective(${CARD.perspective}px) rotateX(0.000deg) rotateY(0.000deg)`)
+    expect(cardShadow(FLAT)).toContain('rgba(18,18,18,0.000)')
+  })
+  it('rotation is capped at maxDeg', () => {
+    const m = cardTransform(tiltFromPointer(5, -5)).match(/rotateX\((-?[\d.]+)deg\) rotateY\((-?[\d.]+)deg\)/)!
+    expect(Math.abs(+m[1])).toBeCloseTo(TILT.maxDeg, 2)
+    expect(Math.abs(+m[2])).toBeCloseTo(TILT.maxDeg, 2)
+  })
+  it('shadow falls opposite the tilt and grows with it', () => {
+    const right = cardShadow(tiltFromPointer(1, 0.5)) // pointer right
+    expect(parseFloat(right)).toBeLessThan(0)
+    const left = cardShadow(tiltFromPointer(0, 0.5))
+    expect(parseFloat(left)).toBeGreaterThan(0)
+    const alpha = (v: string) => +v.match(/rgba\(18,18,18,([\d.]+)\)/)![1]
+    expect(alpha(cardShadow(tiltFromPointer(1, 0.5)))).toBeGreaterThan(alpha(cardShadow(tiltFromPointer(0.6, 0.5))))
+    expect(alpha(cardShadow(tiltFromPointer(1, 0.5)))).toBeLessThanOrEqual(CARD.shadowAlpha + 1e-9)
   })
 })
 
@@ -105,8 +118,9 @@ describe('reduced-motion gating', () => {
 })
 
 describe('shader wiring', () => {
-  it('declares the tilt uniforms and relief z', () => {
-    for (const n of ['uRot', 'uHold', 'uAspect', 'uRestAlpha']) expect(vertexShader).toContain(n)
+  it('declares the swing uniforms and relief z; dots never hold after landing', () => {
+    expect(vertexShader).not.toContain('uHold')
+    for (const n of ['uRot', 'uAspect']) expect(vertexShader).toContain(n)
     expect(vertexShader).toContain('position.z')
   })
 })

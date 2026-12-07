@@ -10,17 +10,13 @@ export const RELIEF = {
 
 export const TILT = {
   /** Largest tilt in degrees. */
-  maxDeg: 7,
+  maxDeg: 6,
   /** Smoothing time constant in ms (exponential ease toward the target). */
   tauMs: 170,
   /** Device-orientation degrees that map to a full tilt. */
   orientRange: 25,
   /** Phone held at roughly this beta (degrees from flat) counts as neutral. */
   orientRest: 50,
-  /** Fraction of maxDeg after which the dots are fully shown instead of the crisp image. */
-  holdAt: 0.3,
-  /** Opacity of a landed dot while the relief is tilted. */
-  restAlpha: 0.92,
 } as const
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v)
@@ -89,22 +85,37 @@ export function tiltSettled(cur: Tilt, target: Tilt, eps = 1e-4): boolean {
   return Math.abs(cur.x - target.x) < eps && Math.abs(cur.y - target.y) < eps
 }
 
+export const CARD = {
+  /** CSS perspective distance in px. */
+  perspective: 900,
+  /** Shadow offset in px at full tilt, opposite the tilt. */
+  shadowShift: 14,
+  shadowBlur: 22,
+  shadowAlpha: 0.2,
+} as const
+
+/** CSS transform for the whole frame. */
+export function cardTransform(t: Tilt): string {
+  const d = (r: number) => ((r * 180) / Math.PI).toFixed(3)
+  return `perspective(${CARD.perspective}px) rotateX(${d(t.x)}deg) rotateY(${d(t.y)}deg)`
+}
+
 /**
- * 0..1: how much the dots should replace the crisp image. 0 when flat, 1 once the tilt passes
- * TILT.holdAt of its maximum, smooth in between.
+ * Soft ink shadow that lifts the card: it falls away from the side coming toward the pointer
+ * (opposite the tilt) and grows with the tilt. Restrained: low alpha, ink not black.
  */
-export function dotHold(t: Tilt, maxDeg: number = TILT.maxDeg): number {
-  const k = clamp01(Math.hypot(t.x, t.y) / (rad(maxDeg) * TILT.holdAt))
-  return k * k * (3 - 2 * k)
-}
-
-/** Opacity of the crisp image given the timeline value and the tilt hold. */
-export function crispWithTilt(crispBase: number, hold: number): number {
-  return crispBase * (1 - clamp01(hold))
+export function cardShadow(t: Tilt, maxDeg: number = TILT.maxDeg): string {
+  const m = rad(maxDeg)
+  const nx = clamp(t.y / m, -1, 1)
+  const ny = clamp(-t.x / m, -1, 1)
+  const k = Math.min(1, Math.hypot(nx, ny))
+  const x = -nx * CARD.shadowShift
+  const y = -ny * CARD.shadowShift + 4 * k
+  return `${x.toFixed(1)}px ${y.toFixed(1)}px ${CARD.shadowBlur}px rgba(18,18,18,${(CARD.shadowAlpha * k).toFixed(3)})`
 }
 
 /**
- * Extra rotation (radians about y) during the fly-in, so the noise cloud reads as a volume
+ * Extra rotation (radians about y) of the dot relief during the fly-in / scrub (dots only), so the noise cloud reads as a volume
  * turning into place. 0 at p = 1 and under reduced motion.
  */
 export function flySwing(p: number, enabled: boolean): number {
