@@ -197,6 +197,30 @@
           </ol>
         </section>
 
+        <!-- Live GitHub contribution graph, filled by src/contrib (fetched on each visit, refreshed every 10 min). -->
+        <section id="activity" class="contrib" aria-labelledby="activity-title">
+          <h2 id="activity-title" class="label label--lg">Activity</h2>
+          <figure class="contrib__fig">
+            <div class="contrib__graph" data-contrib-graph>
+              <noscript>
+                <p class="contrib__error">
+                  The contribution graph needs JavaScript. It's on
+                  <a href="https://github.com/creed-online">GitHub</a>.
+                </p>
+              </noscript>
+            </div>
+            <figcaption class="contrib__caption">
+              <span
+                ><b data-contrib-total>Contributions in the last year</b> ·
+                <a href="https://github.com/creed-online" target="_blank" rel="noopener noreferrer">github.com/creed-online ↗</a></span
+              >
+              <span class="contrib__readout" data-contrib-readout aria-hidden="true"></span>
+              <span class="contrib__status"><span class="contrib__dot" aria-hidden="true"></span><span data-contrib-status>loading</span></span>
+              <span class="contrib__legend" aria-hidden="true">Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i></i> More</span>
+            </figcaption>
+          </figure>
+        </section>
+
         <section id="about" class="about" aria-labelledby="about-title">
           <h2 id="about-title" class="label label--lg">About</h2>
           <div class="about__body">
