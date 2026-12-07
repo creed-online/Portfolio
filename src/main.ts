@@ -10,6 +10,7 @@ import { contactLinks, renderContact } from './ui/contact'
 import { initDenoiseHook } from './games/denoise/hook'
 import type { FigureHandle } from './figure'
 import { mountCopyEmail } from './ui/copy'
+import { mountLetterpress, showStamp } from './letterpress'
 import { mountReveal } from './ui/reveal'
 import { figLetter, mountWorkPreview, type PreviewEntry } from './ui/preview'
 import { buildWorkRows, latentCaption, renderLatentIndex, renderWorkRows } from './ui/work'
@@ -168,8 +169,10 @@ function boot(): void {
   const links = document.querySelector<HTMLElement>('[data-contact-links]')
   if (links) {
     renderContact(links, contactLinks(CONTACT, base))
-    mountCopyEmail(links, CONTACT.email)
+    mountCopyEmail(links, CONTACT.email, (ok, btn) => showStamp(btn, ok))
   }
+  const heading = document.querySelector<HTMLElement>('.contact__title')
+  if (heading) mountLetterpress(heading)
   mountReveal()
 
   embeddedData.then(renderData).catch((err: unknown) => {
