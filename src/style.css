@@ -1158,8 +1158,8 @@ a:hover {
 /* "Copied": an impression pressed into the paper, with a little ink spread. */
 .stamp {
   position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
+  right: 0;
+  bottom: calc(100% + 10px);
   padding: 4px 10px;
   border: 2px solid var(--infrared);
   border-radius: 2px;
@@ -1207,4 +1207,19 @@ a:hover {
       opacity: 0;
     }
   }
+}
+
+/* Print this issue (src/visit) */
+.contact__print {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.contact__print .contact__copy {
+  margin-left: 0;
+}
+.contact__print .contact__copy:disabled {
+  opacity: 0.5;
+  cursor: progress;
 }
