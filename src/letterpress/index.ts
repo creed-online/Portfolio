@@ -1,4 +1,4 @@
-import { STEP, createSort, isSettled, nudge, step, type Sort } from './physics'
+import { STEP, blockVisibility, createSort, isSettled, nudge, step, type Sort } from './physics'
 import { STAMP_MS, stampText } from './stamp'
 
 /**
@@ -111,6 +111,8 @@ export function mountLetterpress(title: HTMLElement): void {
     }
     for (const p of pieces) {
       const s = p.sort
+      if (isSettled(s)) p.el.style.removeProperty('--lp')
+      else p.el.style.setProperty('--lp', blockVisibility(s).toFixed(3))
       p.el.style.transform = isSettled(s) ? '' : `translate(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px) rotate(${s.a.toFixed(4)}rad)`
     }
     raf = moving || pieces.some((p) => !isSettled(p.sort)) ? requestAnimationFrame(tick) : 0

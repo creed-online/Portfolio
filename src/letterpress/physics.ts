@@ -99,3 +99,10 @@ export function nudge(s: Sort, cx: number, cy: number, px: number, py: number, p
   s.va = clamp(s.va + (torque / (s.inertia * s.mass)) * 60, MAX_W)
   return true
 }
+
+/** 0..1: how visible the lead block should be, from displacement and speed. Zero at rest. */
+export function blockVisibility(s: Sort): number {
+  const disp = Math.hypot(s.x, s.y) / 6 + Math.abs(s.a) * 3
+  const speed = Math.hypot(s.vx, s.vy) / 250 + Math.abs(s.va) / 4
+  return Math.min(1, Math.max(disp, speed))
+}

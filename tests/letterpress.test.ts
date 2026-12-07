@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STEP, createSort, isSettled, nudge, step } from '../src/letterpress/physics'
+import { STEP, blockVisibility, createSort, isSettled, nudge, step } from '../src/letterpress/physics'
 import { stampText } from '../src/letterpress/stamp'
 
 function run(s: ReturnType<typeof createSort>, seconds: number) {
@@ -65,6 +65,18 @@ describe('letterpress physics', () => {
     for (let i = 0; i < 20; i++) nudge(s, 0, 0, -5, 8, 5000, 5000, 100)
     run(s, 2)
     expect(Math.abs(s.a)).toBeLessThanOrEqual(2.4)
+  })
+})
+
+describe('block visibility', () => {
+  it('is zero at rest, grows with a knock and fades back to zero', () => {
+    const s = createSort(40, 60)
+    expect(blockVisibility(s)).toBe(0)
+    nudge(s, 0, 0, -20, 10, 600, 0, 80)
+    expect(blockVisibility(s)).toBeGreaterThan(0.3)
+    expect(blockVisibility(s)).toBeLessThanOrEqual(1)
+    run(s, 10)
+    expect(blockVisibility(s)).toBe(0)
   })
 })
 
