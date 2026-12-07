@@ -6,9 +6,10 @@
 import { CONTRIB_API, GITHUB_PROFILE, contribCaption, contribSvg, parseContributions } from './data'
 
 const REFRESH_MS = 10 * 60 * 1000
-const TIMEOUT_MS = 8000
+export const TIMEOUT_MS = 8000
 
-async function load(fetchImpl: typeof fetch = fetch): Promise<ReturnType<typeof parseContributions>> {
+/** Fetches and validates the calendar. Rejects on HTTP errors, bad data, or after 8 s. */
+export async function load(fetchImpl: typeof fetch = fetch): Promise<ReturnType<typeof parseContributions>> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
   try {
@@ -48,9 +49,9 @@ export function mountContrib(root: HTMLElement): void {
       }
     } catch (err) {
       console.error(err)
-      // Keep the last good graph if there is one; otherwise show the fallback.
+      // Keep the last good graph if there is one (marked stale: the live dot stops); otherwise show the fallback.
+      root.dataset.state = shown ? 'stale' : 'error'
       if (!shown) {
-        root.dataset.state = 'error'
         graph.innerHTML = `<p class="contrib__error">The contribution graph could not load. It's on <a href="${GITHUB_PROFILE}" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>`
       }
       if (status) status.textContent = shown ? 'offline · showing last update' : 'offline'
@@ -59,13 +60,11 @@ export function mountContrib(root: HTMLElement): void {
     }
   }
 
-  // Hover / focus readout: "3 contributions on Fri, 5 Dec 2026".
-  const show = (e: Event) => {
+  // Hover readout for mouse users: "3 contributions on Fri, 5 Dec 2026".
+  graph.addEventListener('pointerover', (e) => {
     const label = (e.target as Element | null)?.getAttribute?.('data-label')
     if (readout && label) readout.textContent = label
-  }
-  graph.addEventListener('pointerover', show)
-  graph.addEventListener('focusin', show)
+  })
   graph.addEventListener('pointerleave', () => {
     if (readout) readout.textContent = ''
   })

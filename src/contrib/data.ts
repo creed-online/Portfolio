@@ -25,22 +25,33 @@ export interface ContribData {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
+const DAY_MS = 86_400_000
+
+/** Milliseconds (UTC midnight) of a YYYY-MM-DD date, or NaN if it isn't a real date. */
+function dayMs(date: string): number {
+  if (!DATE_RE.test(date)) return NaN
+  const ms = Date.parse(`${date}T00:00:00Z`)
+  // Date.parse rolls 2026-02-30 over to March: require a round trip.
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== date ? NaN : ms
+}
+
 /** Validates the API response. Throws on anything unexpected, so the UI shows its fallback. */
 export function parseContributions(json: unknown): ContribData {
   const o = json as { total?: Record<string, unknown>; contributions?: unknown }
   if (!o || typeof o !== 'object' || !Array.isArray(o.contributions)) throw new Error('contributions: bad response')
-  const days: ContribDay[] = o.contributions.map((d: unknown) => {
-    const x = d as { date?: unknown; count?: unknown; level?: unknown }
-    if (typeof x.date !== 'string' || !DATE_RE.test(x.date)) throw new Error('contributions: bad date')
-    const count = Number(x.count)
-    const level = Number(x.level)
-    if (!Number.isInteger(count) || count < 0) throw new Error('contributions: bad count')
-    if (!Number.isInteger(level) || level < 0 || level > 4) throw new Error('contributions: bad level')
-    return { date: x.date, count, level: level as ContribDay['level'] }
-  })
-  days.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-  const lastYear = Number(o.total?.lastYear)
-  const total = Number.isFinite(lastYear) ? lastYear : days.reduce((s, d) => s + d.count, 0)
+  const byDate = new Map<string, ContribDay>()
+  for (const d of o.contributions as unknown[]) {
+    const x = (d ?? {}) as { date?: unknown; count?: unknown; level?: unknown }
+    if (typeof x.date !== 'string' || Number.isNaN(dayMs(x.date))) throw new Error('contributions: bad date')
+    const { count, level } = x
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) throw new Error('contributions: bad count')
+    if (typeof level !== 'number' || !Number.isInteger(level) || level < 0 || level > 4) throw new Error('contributions: bad level')
+    byDate.set(x.date, { date: x.date, count, level: level as ContribDay['level'] }) // a repeated date keeps the last value
+  }
+  const days = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  const lastYear = o.total?.lastYear
+  const total =
+    typeof lastYear === 'number' && Number.isInteger(lastYear) && lastYear >= 0 ? lastYear : days.reduce((s, d) => s + d.count, 0)
   return { total, days }
 }
 
@@ -50,30 +61,30 @@ export function weekday(date: string): number {
 }
 
 /**
- * Columns of 7 days (Sunday at the top), like GitHub's graph. The first column is padded with
- * nulls before the first day, the last one after the last day.
+ * Columns of 7 days (Sunday at the top), like GitHub's graph. Each day goes in the column of its
+ * week and the row of its weekday, so gaps in the data leave empty squares instead of shifting
+ * later days. Missing slots (before the first day, after the last, in gaps) are null.
  */
 export function layoutWeeks(days: readonly ContribDay[]): (ContribDay | null)[][] {
+  if (!days.length) return []
+  const first = dayMs(days[0].date)
+  const sunday0 = first - weekday(days[0].date) * DAY_MS
   const weeks: (ContribDay | null)[][] = []
-  let week: (ContribDay | null)[] = []
   for (const day of days) {
-    if (week.length === 0) for (let i = 0; i < weekday(day.date); i++) week.push(null)
-    week.push(day)
-    if (week.length === 7) {
-      weeks.push(week)
-      week = []
-    }
-  }
-  if (week.length) {
-    while (week.length < 7) week.push(null)
-    weeks.push(week)
+    const col = Math.floor((dayMs(day.date) - sunday0) / (7 * DAY_MS))
+    while (weeks.length <= col) weeks.push([null, null, null, null, null, null, null])
+    weeks[col][weekday(day.date)] = day
   }
   return weeks
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** A label for each column where a new month starts (skipped if it would crowd the previous one). */
+/**
+ * A label for each column where a new month starts. When two labels would crowd each other, a
+ * label in the first column (a month that only just shows) gives way to the next month, as on
+ * GitHub; elsewhere the later label is skipped.
+ */
 export function monthLabels(weeks: readonly (ContribDay | null)[][], minGap = 3): { col: number; label: string }[] {
   const out: { col: number; label: string }[] = []
   let prevMonth = -1
@@ -83,11 +94,10 @@ export function monthLabels(weeks: readonly (ContribDay | null)[][], minGap = 3)
     const month = Number(first.date.slice(5, 7)) - 1
     if (month === prevMonth) return
     prevMonth = month
-    if (out.length && col - out[out.length - 1].col < minGap) return
-    // A partial first column whose month ends right away gets no label.
-    if (col === 0 && weeks.length > 1) {
-      const next = weeks[1].find((d): d is ContribDay => d !== null)
-      if (next && next.date.slice(5, 7) !== first.date.slice(5, 7)) return
+    const last = out[out.length - 1]
+    if (last && col - last.col < minGap) {
+      if (last.col === 0) out[out.length - 1] = { col, label: MONTHS[month] }
+      return
     }
     out.push({ col, label: MONTHS[month] })
   })
@@ -102,9 +112,6 @@ export function dayLabel(day: ContribDay): string {
   return `${n} on ${date}`
 }
 
-/** Fill opacity of the infrared square for each level (level 0 is an empty paper square). */
-export const LEVEL_OPACITY: Readonly<Record<ContribDay['level'], number>> = { 0: 0, 1: 0.3, 2: 0.55, 3: 0.8, 4: 1 }
-
 export const CELL = 11
 export const GAP = 3
 const LEFT = 30
@@ -115,8 +122,9 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 /**
  * The calendar as SVG markup. Squares use classes (contrib__cell, l0..l4) so the colours come
- * from the site's CSS tokens (infrared on paper). Each square has a <title> for hover and
- * screen readers, and data-label for the caption readout.
+ * from the site's CSS tokens (infrared on paper; opacities in style.css). Each square has a <title>
+ * (the browser's hover tooltip) and data-label for the caption readout. Screen readers get the
+ * SVG's aria-label summary: role="img" hides the 365 squares from them on purpose.
  */
 export function contribSvg(data: ContribData): string {
   const weeks = layoutWeeks(data.days)

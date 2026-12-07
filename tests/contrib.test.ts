@@ -1,8 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import indexHtml from '../index.html?raw'
 import {
   CONTRIB_API,
-  LEVEL_OPACITY,
   contribCaption,
   contribSvg,
   dayLabel,
@@ -12,6 +11,7 @@ import {
   weekday,
   type ContribDay,
 } from '../src/contrib/data'
+import { TIMEOUT_MS, load } from '../src/contrib/index'
 import { findContactDetails } from '../src/upwork'
 
 /** `n` consecutive days from `start` (YYYY-MM-DD), with counts from `count(i)`. */
@@ -49,6 +49,25 @@ describe('contribution graph: data', () => {
     expect(() => parseContributions({ contributions: [{ date: '2026-01-01', count: 1, level: 7 }] })).toThrow()
   })
 
+  it('rejects impossible dates and non-number counts', () => {
+    for (const date of ['2026-13-45', '2026-02-30', '2026-1-1']) {
+      expect(() => parseContributions({ contributions: [{ date, count: 1, level: 1 }] }), date).toThrow(/bad date/)
+    }
+    for (const count of [null, '', true, '3', 1.5]) {
+      expect(() => parseContributions({ contributions: [{ date: '2026-01-01', count, level: 1 }] }), String(count)).toThrow(/bad count/)
+    }
+  })
+
+  it('keeps one entry per date', () => {
+    const data = parseContributions({
+      contributions: [
+        { date: '2026-01-01', count: 1, level: 1 },
+        { date: '2026-01-01', count: 4, level: 2 },
+      ],
+    })
+    expect(data.days).toEqual([{ date: '2026-01-01', count: 4, level: 2 }])
+  })
+
   it('fetches the live calendar for creed-online, last 12 months', () => {
     expect(CONTRIB_API).toBe('https://github-contributions-api.jogruber.de/v4/creed-online?y=last')
   })
@@ -78,11 +97,29 @@ describe('contribution graph: layout', () => {
     expect(weeks.flat().filter(Boolean)).toHaveLength(366)
   })
 
+  it('a gap in the data leaves an empty square, later days keep their weekday', () => {
+    const all = days('2026-12-01', 14) // Tue 1 Dec .. Mon 14 Dec
+    const gappy = all.filter((d) => d.date !== '2026-12-03')
+    const weeks = layoutWeeks(gappy)
+    expect(weeks[0][4]).toBeNull() // Thu 3 Dec missing
+    expect(weeks[0][5]?.date).toBe('2026-12-04') // still on Friday
+    expect(weeks[2][1]?.date).toBe('2026-12-14') // Monday
+  })
+
   it('labels each month once, at the column where it starts', () => {
     const labels = monthLabels(layoutWeeks(days('2026-01-04', 120)))
     expect(labels.map((l) => l.label)).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May'])
     expect(labels[0].col).toBe(0)
     for (let i = 1; i < labels.length; i++) expect(labels[i].col - labels[i - 1].col).toBeGreaterThanOrEqual(3)
+  })
+
+  it('a month that only just shows in the first column gives way to the next month', () => {
+    // Visits in the last days of a month: the full month after it must still get its label.
+    for (const [start, want] of [['2025-12-26', 'Jan'], ['2025-11-28', 'Dec']] as const) {
+      const labels = monthLabels(layoutWeeks(days(start, 366))).map((l) => l.label)
+      expect(labels[0], start).toBe(want)
+      expect(labels, start).toHaveLength(12)
+    }
   })
 
   it('drops a month label that would crowd the next one', () => {
@@ -109,7 +146,6 @@ describe('contribution graph: SVG', () => {
   it('colours come from CSS classes (infrared), not hard-coded GitHub greens', () => {
     expect(svg).not.toMatch(/#(216e39|30a14e|40c463|9be9a8|39d353|0e4429|006d32|26a641)/i)
     expect(svg).not.toMatch(/fill="/)
-    expect(LEVEL_OPACITY).toEqual({ 0: 0, 1: 0.3, 2: 0.55, 3: 0.8, 4: 1 })
   })
 
   it('every square has a readable label for hover and screen readers', () => {
@@ -152,5 +188,40 @@ describe('contribution graph: page', () => {
   it('adds no contact details (safe for the Upwork copy)', () => {
     const section = indexHtml.slice(indexHtml.indexOf('id="activity"'), indexHtml.indexOf('id="about"'))
     expect(findContactDetails(section)).toEqual([])
+  })
+})
+
+describe('contribution graph: fetching', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))
+
+  it('returns the parsed calendar', async () => {
+    const fake = vi.fn(() => ok({ total: { lastYear: 2 }, contributions: [{ date: '2026-12-06', count: 2, level: 1 }] }))
+    const data = await load(fake as unknown as typeof fetch)
+    expect(data.total).toBe(2)
+    expect(fake).toHaveBeenCalledWith(CONTRIB_API, expect.objectContaining({ signal: expect.any(AbortSignal) }))
+  })
+
+  it('rejects on an HTTP error', async () => {
+    const fake = () => Promise.resolve(new Response('busy', { status: 500 }))
+    await expect(load(fake as unknown as typeof fetch)).rejects.toThrow(/HTTP 500/)
+  })
+
+  it('rejects on a malformed body', async () => {
+    await expect(load((() => ok({ nope: true })) as unknown as typeof fetch)).rejects.toThrow(/bad response/)
+    const notJson = () => Promise.resolve(new Response('<html>', { status: 200 }))
+    await expect(load(notJson as unknown as typeof fetch)).rejects.toThrow()
+  })
+
+  it('gives up after the timeout when the API hangs', async () => {
+    vi.useFakeTimers()
+    const hang = (_url: string, init?: RequestInit) =>
+      new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))))
+    const p = load(hang as unknown as typeof fetch)
+    const check = expect(p).rejects.toThrow(/aborted/)
+    await vi.advanceTimersByTimeAsync(TIMEOUT_MS)
+    await check
   })
 })
