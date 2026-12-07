@@ -32,12 +32,26 @@ function upworkCopy(): Plugin {
   }
 }
 
+/**
+ * transformers.js (loaded lazily by Fig. 1b) references onnxruntime-web's 27 MB wasm file, so Vite
+ * would copy it into dist. It is never fetched from there: transformers.js points the runtime at
+ * the jsDelivr CDN by default (see src/figure/you-model.ts), so drop the dead copy.
+ */
+function dropOrtWasm(): Plugin {
+  return {
+    name: 'drop-ort-wasm',
+    generateBundle(_, bundle) {
+      for (const name of Object.keys(bundle)) if (/(^|\/)ort-wasm[^/]*\.wasm$/.test(name)) delete bundle[name]
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   // Served from the root of https://varunkumarsaxena.tech (GitHub Pages, custom domain).
   // The Upwork copy is built second, into dist/upwork, and served at /upwork/.
   base: mode === 'upwork' ? '/upwork/' : '/',
-  plugins: mode === 'upwork' ? [upworkCopy()] : [],
+  plugins: mode === 'upwork' ? [dropOrtWasm(), upworkCopy()] : [dropOrtWasm()],
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',

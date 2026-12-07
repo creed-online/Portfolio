@@ -65,6 +65,8 @@ export class SVGView implements FigureView {
 
   setDepth(): void {}
 
+  setFlight(): void {}
+
   setStyles(s: PointStyles): void {
     for (let i = 0; i < this.outer.length; i++) {
       const hot = s.hot[i] > 0.5
@@ -96,6 +98,20 @@ export class SVGView implements FigureView {
   local(i: number): readonly number[] {
     const p = this.pct[i]
     return [p.x, p.y, 0]
+  }
+
+  localOf(position: readonly number[]): readonly number[] {
+    const p = fallbackCoords(position, MARGINS)
+    return [p.x, p.y, 0]
+  }
+
+  private readonly pt = { x: 0, y: 0 }
+
+  projectPosition(position: readonly number[], out: ScreenPoint): void {
+    const p = fallbackCoords(position, MARGINS, this.pt)
+    out.x = (p.x / 100) * this.width
+    out.y = (p.y / 100) * this.height
+    out.depth = 0
   }
 
   frame(_rotation: Rotation, items: ScreenPoint[], clusters: ScreenPoint[]): void {
