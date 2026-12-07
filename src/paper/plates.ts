@@ -1,23 +1,73 @@
-import { easeTo, lightDirection, plateOffset, plateTarget, scrollVelocity, springAtRest, stepSpring, type Spring } from './math'
+import { easeTo, plateTokens, lightDirection, plateOffset, plateTarget, scrollVelocity, springAtRest, stepSpring, type Spring } from './math'
 
 /** The big serif headings that print as two plates. The hero name is deliberately not here. */
 export const PLATE_SELECTOR = '.display-2, .contact__title'
 
+/** Headings that are currently on screen (an IntersectionObserver keeps the set; no API: everything counts). */
+function trackVisible(heads: HTMLElement[], onShow: (h: HTMLElement) => void): Set<HTMLElement> {
+  const visible = new Set<HTMLElement>()
+  if (typeof IntersectionObserver === 'undefined') {
+    for (const h of heads) visible.add(h)
+    return visible
+  }
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const h = e.target as HTMLElement
+      if (e.isIntersecting) {
+        visible.add(h)
+        onShow(h)
+      } else visible.delete(h)
+    }
+  })
+  for (const h of heads) io.observe(h)
+  return visible
+}
+
+/** Wraps every word of the heading's text in a span carrying `data-plate`; CSS draws the plate from it. */
+function splitIntoPlateWords(node: Node, doc: Document): void {
+  for (const child of Array.from(node.childNodes)) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      const frag = doc.createDocumentFragment()
+      const text = child.textContent ?? ''
+      const lead = /^\s+/.exec(text)?.[0]
+      if (lead) frag.append(lead)
+      for (const { word, space } of plateTokens(text)) {
+        const w = doc.createElement('span')
+        w.className = 'plate-word'
+        w.dataset.plate = word
+        w.textContent = word
+        frag.append(w)
+        if (space) frag.append(space)
+      }
+      child.replaceWith(frag)
+    } else if (child.nodeType === Node.ELEMENT_NODE && !(child as Element).classList.contains('plate-word')) {
+      splitIntoPlateWords(child, doc)
+    }
+  }
+}
+
 /**
- * Adds an infrared plate behind each heading: an aria-hidden clone, multiplied over the paper, that
- * drifts out of register with scroll speed and springs back when scrolling stops. The heading's own
- * text stays the one real, selectable copy. Only CSS variables on the headings change per frame.
+ * Adds an infrared plate behind each heading's words. The plate is a ::before on a per-word span,
+ * drawn from its data-plate attribute, so the page text exists once (Ctrl+F finds each word once and
+ * screen readers read it once) and the italic <i> look carries over. The plates drift out of register
+ * with scroll speed and spring back when scrolling stops. Only CSS variables on on-screen headings change.
+ * Headings that already have a plate, or that the letterpress footer took over, are skipped.
  */
 export function mountPlates(gain: number, doc: Document = document): () => void {
-  const heads = Array.from(doc.querySelectorAll<HTMLElement>(PLATE_SELECTOR))
+  const heads = Array.from(doc.querySelectorAll<HTMLElement>(PLATE_SELECTOR)).filter(
+    (h) => !h.classList.contains('has-plate') && !h.hasAttribute('data-letterpress'),
+  )
   for (const h of heads) {
-    const plate = doc.createElement('span')
-    plate.className = 'plate'
-    plate.setAttribute('aria-hidden', 'true')
-    plate.innerHTML = h.innerHTML
+    splitIntoPlateWords(h, doc)
     h.classList.add('has-plate')
-    h.prepend(plate)
   }
+  let px = '0px'
+  let py = '0px'
+  const write = (h: HTMLElement): void => {
+    h.style.setProperty('--plate-x', px)
+    h.style.setProperty('--plate-y', py)
+  }
+  const visible = trackVisible(heads, write)
   let spring: Spring = { pos: 0, vel: 0 }
   let lastY = window.scrollY
   let lastT = performance.now()
@@ -27,12 +77,9 @@ export function mountPlates(gain: number, doc: Document = document): () => void 
 
   const apply = (pos: number): void => {
     const o = plateOffset(pos)
-    const x = o.x.toFixed(2)
-    const y = o.y.toFixed(2)
-    for (const h of heads) {
-      h.style.setProperty('--plate-x', x + 'px')
-      h.style.setProperty('--plate-y', y + 'px')
-    }
+    px = o.x.toFixed(2) + 'px'
+    py = o.y.toFixed(2) + 'px'
+    for (const h of visible) write(h)
   }
 
   const frame = (t: number): void => {
@@ -79,21 +126,25 @@ export function mountPlates(gain: number, doc: Document = document): () => void 
 export function mountHeadingLight(doc: Document = document): () => void {
   const heads = Array.from(doc.querySelectorAll<HTMLElement>('.display-2'))
   let raf = 0
-  let px = 0
-  let py = 0
+  let mx = 0
+  let my = 0
+  let lx = '-0.60'
+  let ly = '-0.80'
+  const write = (h: HTMLElement): void => {
+    h.style.setProperty('--lx', lx)
+    h.style.setProperty('--ly', ly)
+  }
+  const visible = trackVisible(heads, write)
   const flush = (): void => {
     raf = 0
-    const d = lightDirection(px, py, window.innerWidth, window.innerHeight)
-    const x = d.x.toFixed(2)
-    const y = d.y.toFixed(2)
-    for (const h of heads) {
-      h.style.setProperty('--lx', x)
-      h.style.setProperty('--ly', y)
-    }
+    const d = lightDirection(mx, my, window.innerWidth, window.innerHeight)
+    lx = d.x.toFixed(2)
+    ly = d.y.toFixed(2)
+    for (const h of visible) write(h)
   }
   const onMove = (e: PointerEvent): void => {
-    px = e.clientX
-    py = e.clientY
+    mx = e.clientX
+    my = e.clientY
     if (!raf) raf = requestAnimationFrame(flush)
   }
   window.addEventListener('pointermove', onMove, { passive: true })

@@ -236,10 +236,17 @@ export function mountPaperGL(doc: Document = document, withTrail = true): (() =>
       schedule()
     }
   }
+  // Resize events come in bursts while dragging a window edge: do the work once per frame.
+  let resizeRaf = 0
   const onResize = (): void => {
-    resize()
-    lightSettled = false
-    schedule()
+    if (resizeRaf) return
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0
+      if (!alive) return
+      resize()
+      lightSettled = false
+      schedule()
+    })
   }
   const onLost = (e: Event): void => {
     e.preventDefault()
@@ -250,6 +257,7 @@ export function mountPaperGL(doc: Document = document, withTrail = true): (() =>
   const dispose = (): void => {
     alive = false
     if (raf) cancelAnimationFrame(raf)
+    if (resizeRaf) cancelAnimationFrame(resizeRaf)
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('resize', onResize)
     doc.removeEventListener('visibilitychange', onVis)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   PLATE_MAX_PX, TRAIL_FLOOR, TRAIL_LIFE_MS, TRAIL_TAU_MS, capDpr, decayFactor, easeTo, fibreHeight, lightDirection, needsFrame,
-  paperFeatures, plateOffset, plateTarget, rng, scrollVelocity, springAtRest, stampStrength, stepSpring, trailSize, type Spring,
+  paperFeatures, plateOffset, plateTokens, plateTarget, rng, scrollVelocity, springAtRest, stampStrength, stepSpring, trailSize, type Spring,
 } from '../src/paper/math'
 
 describe('plates', () => {
@@ -93,6 +93,14 @@ describe('feature gating', () => {
   })
   it('reduced motion turns it all off', () => {
     expect(paperFeatures({ ...on, reducedMotion: true })).toEqual({ plates: false, plateGain: 0, light: false, gl: false, trail: false })
+  })
+  it('forced colours turns it all off', () => {
+    expect(paperFeatures({ ...on, forcedColors: true })).toEqual({ plates: false, plateGain: 0, light: false, gl: false, trail: false })
+  })
+  it('splits heading text into words with their trailing space', () => {
+    expect(plateTokens('The work, ')).toEqual([{ word: 'The', space: ' ' }, { word: 'work,', space: ' ' }])
+    expect(plateTokens('  ')).toEqual([])
+    expect(plateTokens('.')).toEqual([{ word: '.', space: '' }])
   })
   it('touch keeps only gentle plates', () => {
     const f = paperFeatures({ ...on, finePointer: false })

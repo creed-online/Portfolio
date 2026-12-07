@@ -1157,30 +1157,34 @@ html.has-paper-gl::before {
   pointer-events: none;
 }
 
-/* Misregistered plates: an infrared copy behind the ink, nudged by scroll speed (JS sets --plate-x/y). */
+/* Misregistered plates: an infrared copy of each word behind the ink, nudged by scroll speed (JS sets
+   --plate-x/y). Drawn from data-plate by a pseudo-element, so the DOM text stays single. No multiply:
+   the heading is its own stacking context (to keep the plate behind its ink), where a blend has nothing
+   to multiply with, so the opacity is tuned instead. */
 .has-plate {
   position: relative;
   isolation: isolate;
 }
-.has-plate > .plate {
+.has-plate .plate-word {
+  position: relative;
+}
+.has-plate .plate-word::before {
+  content: attr(data-plate);
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 50%; /* the span's box is the font's content area, not the line box: centre on it */
   z-index: -1;
+  white-space: nowrap;
+  color: var(--infrared);
+  opacity: 0.78;
+  text-shadow: none;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
-  mix-blend-mode: multiply;
-  opacity: 0.85;
-  text-shadow: none;
-  transform: translate3d(var(--plate-x, 0px), var(--plate-y, 0px), 0);
+  transform: translate3d(var(--plate-x, 0px), calc(-50% + var(--plate-y, 0px)), 0);
 }
-.has-plate > .plate,
-.has-plate > .plate * {
-  color: var(--infrared) !important;
-}
-/* On the ink footer a multiply would vanish: lay the plate on plainly. */
-.contact .has-plate > .plate {
-  mix-blend-mode: normal;
+/* On the ink footer the plate lies fainter. */
+.contact .has-plate .plate-word::before {
   opacity: 0.55;
 }
 
@@ -1191,7 +1195,15 @@ html.has-paper-gl::before {
     calc(var(--lx, -0.6) * 0.7px) calc(var(--ly, -0.8) * 0.7px) 0 rgba(18, 18, 18, 0.12);
 }
 @media print {
-  .has-plate > .plate,
+  .has-plate .plate-word::before,
+  .paper-gl,
+  html::before {
+    display: none;
+  }
+}
+/* Windows high contrast: system colours only, so no plates, canvas or paper fibre. */
+@media (forced-colors: active) {
+  .has-plate .plate-word::before,
   .paper-gl,
   html::before {
     display: none;

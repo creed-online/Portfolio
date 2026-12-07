@@ -10,6 +10,7 @@ export function mountPaper(): void {
   const probe = document.createElement('canvas')
   const features = paperFeatures({
     reducedMotion: mq('(prefers-reduced-motion: reduce)'),
+    forcedColors: mq('(forced-colors: active)'),
     finePointer: mq('(pointer: fine) and (hover: hover)'),
     hasWebGL2: typeof WebGL2RenderingContext !== 'undefined' && !!probe.getContext,
   })

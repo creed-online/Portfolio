@@ -12,6 +12,8 @@ export interface PaperEnv {
   /** (pointer: fine) and (hover: hover): a mouse or trackpad, not a touch screen. */
   finePointer: boolean
   hasWebGL2: boolean
+  /** Windows high contrast and similar: the page is drawn in system colours, so no decoration. */
+  forcedColors?: boolean
 }
 
 export interface PaperFeatures {
@@ -28,7 +30,7 @@ export interface PaperFeatures {
 }
 
 export function paperFeatures(env: PaperEnv): PaperFeatures {
-  if (env.reducedMotion) return { plates: false, plateGain: 0, light: false, gl: false, trail: false }
+  if (env.reducedMotion || env.forcedColors) return { plates: false, plateGain: 0, light: false, gl: false, trail: false }
   const desktop = env.finePointer
   return {
     plates: true,
@@ -37,6 +39,13 @@ export function paperFeatures(env: PaperEnv): PaperFeatures {
     gl: desktop && env.hasWebGL2,
     trail: desktop && env.hasWebGL2,
   }
+}
+
+/** Splits heading text into words and the whitespace after them, so each word can carry its own plate. */
+export function plateTokens(text: string): { word: string; space: string }[] {
+  const out: { word: string; space: string }[] = []
+  for (const m of text.matchAll(/(\S+)(\s*)/g)) out.push({ word: m[1], space: m[2] })
+  return out
 }
 
 // ---- Misregistered plates ---------------------------------------------------------------------

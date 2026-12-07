@@ -7,13 +7,38 @@ const plates = readFileSync(new URL('../src/paper/plates.ts', import.meta.url), 
 const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')
 
 describe('print craft', () => {
-  it('plates are aria-hidden, behind the text, multiplied and never catch the pointer', () => {
-    expect(plates).toContain("setAttribute('aria-hidden', 'true')")
-    const rule = css.match(/\.has-plate > \.plate \{[^}]*\}/)?.[0] ?? ''
+  it('plates are pseudo-elements from data-plate: behind the text, inert, and the DOM text stays single', () => {
+    expect(plates).toContain('dataset.plate')
+    expect(plates).not.toContain('innerHTML') // no cloned copy of the heading text
+    const rule = css.match(/\.has-plate \.plate-word::before \{[^}]*\}/)?.[0] ?? ''
+    expect(rule).toContain('content: attr(data-plate)')
     expect(rule).toContain('z-index: -1')
-    expect(rule).toContain('mix-blend-mode: multiply')
     expect(rule).toContain('pointer-events: none')
     expect(rule).toContain('user-select: none')
+    expect(rule).not.toContain('mix-blend-mode') // a blend inside the heading's own stacking context does nothing
+  })
+  it('a heading that already has a plate is skipped (idempotent mount)', () => {
+    expect(plates).toMatch(/classList\.contains\('has-plate'\)/)
+  })
+  it('off-screen headings are not written to', () => {
+    expect(plates).toContain('IntersectionObserver')
+    expect(plates).toMatch(/for \(const h of visible\) write\(h\)/)
+  })
+  it('resize is coalesced into one rAF', () => {
+    const gl = readFileSync(new URL('../src/paper/gl.ts', import.meta.url), 'utf8')
+    expect(gl).toMatch(/onResize[\s\S]{0,120}requestAnimationFrame/)
+    expect(gl).toContain('cancelAnimationFrame(resizeRaf)')
+  })
+  const hides = (media) => {
+    const block = css.slice(css.lastIndexOf(media)).replace(/\r\n/g, '\n')
+    const body = block.slice(0, block.indexOf('}\n}'))
+    return ['.has-plate .plate-word::before', '.paper-gl', 'html::before'].every((s) => body.includes(s)) && body.includes('display: none')
+  }
+  it('@media print hides the plates, the canvas and the paper fibre', () => {
+    expect(hides('@media print {')).toBe(true)
+  })
+  it('forced colours hides the plates, the canvas and the paper fibre', () => {
+    expect(hides('@media (forced-colors: active)')).toBe(true)
   })
   it('the hero name is not plated', () => {
     expect(plates.match(/PLATE_SELECTOR = '([^']*)'/)?.[1]).toBe('.display-2, .contact__title')
