@@ -96,7 +96,9 @@ export function renderPaperPage(p: Paper, papers: readonly Paper[]): string {
     <meta name="theme-color" content="#EFECE6" />
     <meta name="color-scheme" content="light" />
     <link rel="canonical" href="${url}" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="Varun Kumar Saxena" />
