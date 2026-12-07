@@ -13,6 +13,7 @@ uniform float uFade;
 uniform float uOpacity;
 uniform float uStartScale;
 uniform float uAspect;    // frame width / height
+uniform float uRelief;    // 1 at noise, 0 once landed (p >= 0.7): relief z scale
 uniform vec2 uRot;        // (about x, about y) radians: fly-in swing of the relief
 
 attribute vec3 aStart;
@@ -36,7 +37,9 @@ void main() {
   vec2 wobble = 0.035 * rest * vec2(sin(uTime * 2.7 + aPhase), cos(uTime * 2.1 + aPhase * 1.7));
   vec2 p = mix(aStart.xy, position.xy, e) + wobble;
   // Fly from scattered depth onto the dot's own relief z.
-  float z = mix(aStart.z, position.z, e);
+  // The relief fades out with progress so landed dots hit their grid targets exactly (no
+  // perspective offset) when the crisp image fades in.
+  float z = mix(aStart.z, position.z * uRelief, e);
 
   // Rotate about the frame centre in width units (y is scaled by 1/aspect so the turn is true).
   vec3 v = vec3(p.x - 0.5, (p.y - 0.5) / uAspect, z);

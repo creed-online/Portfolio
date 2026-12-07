@@ -3,6 +3,9 @@
 // Rotation convention (matches shaders.ts): the relief's normal turns toward the pointer, so
 // with the pointer on the right the right side recedes a little and the left side comes forward.
 
+/** Progress from which the relief and the swing are gone: dots sit exactly on their targets. */
+export const RELIEF_GONE_AT = 0.7
+
 export const RELIEF = {
   /** Total front-to-back depth of the relief, in frame widths: shallow on purpose. */
   depth: 0.22,
@@ -48,7 +51,7 @@ export interface Tilt {
   y: number
 }
 
-export const FLAT: Tilt = { x: 0, y: 0 }
+export const FLAT: Tilt = Object.freeze({ x: 0, y: 0 })
 
 /** Whether tilt (and the fly-in swing) run at all. */
 export function tiltEnabled(reducedMotion: boolean, live: boolean): boolean {
@@ -66,18 +69,74 @@ export function tiltFromPointer(nx01: number, ny01: number, maxDeg: number = TIL
   return { x: -ny * rad(maxDeg), y: nx * rad(maxDeg) }
 }
 
-/** Target tilt from DeviceOrientation (gamma: left/right, beta: front/back), clamped. */
-export function tiltFromOrientation(beta: number | null, gamma: number | null, maxDeg: number = TILT.maxDeg): Tilt {
+/**
+ * Target tilt from DeviceOrientation (gamma: left/right, beta: front/back), clamped. `angle` is
+ * screen.orientation.angle: in landscape the sensor axes swap relative to the screen. Neutral is
+ * a phone held upright at about TILT.orientRest degrees of beta (portrait); landscape is
+ * measured from flat. Approximate by design: it only has to feel right for a few degrees.
+ */
+export function tiltFromOrientation(
+  beta: number | null,
+  gamma: number | null,
+  angle = 0,
+  maxDeg: number = TILT.maxDeg,
+): Tilt {
   if (beta == null || gamma == null || !Number.isFinite(beta) || !Number.isFinite(gamma)) return { x: 0, y: 0 }
-  const nx = clamp(gamma / TILT.orientRange, -1, 1)
-  const ny = clamp((beta - TILT.orientRest) / TILT.orientRange, -1, 1)
+  const a = ((Math.round(angle / 90) * 90) % 360 + 360) % 360
+  let h: number // screen-horizontal lean, degrees
+  let v: number // screen-vertical lean, degrees
+  if (a === 90) {
+    h = beta
+    v = -gamma
+  } else if (a === 270) {
+    h = -beta
+    v = gamma
+  } else if (a === 180) {
+    h = -gamma
+    v = -(beta - TILT.orientRest)
+  } else {
+    h = gamma
+    v = beta - TILT.orientRest
+  }
+  const nx = clamp(h / TILT.orientRange, -1, 1)
+  const ny = clamp(v / TILT.orientRange, -1, 1)
   return { x: -ny * rad(maxDeg), y: nx * rad(maxDeg) }
 }
 
-/** One frame of exponential easing; frame-rate independent. dt in ms. */
-export function easeTilt(cur: Tilt, target: Tilt, dtMs: number, tauMs: number = TILT.tauMs): Tilt {
+/** Smallest change (degrees) of the orientation target worth acting on: filters sensor jitter. */
+export const ORIENT_DEADBAND_DEG = 0.2
+
+/**
+ * Gating for a deviceorientation reading. Returns the new target, or null to ignore the event:
+ * not visible, null readings (desktop Chrome fires one empty event), or a change inside the
+ * deadband (so the tilt loop can settle).
+ */
+export function nextOrientationTarget(
+  current: Tilt,
+  beta: number | null,
+  gamma: number | null,
+  angle: number,
+  visible: boolean,
+): Tilt | null {
+  if (!visible || beta == null || gamma == null || !Number.isFinite(beta) || !Number.isFinite(gamma)) return null
+  const next = tiltFromOrientation(beta, gamma, angle)
+  const dead = rad(ORIENT_DEADBAND_DEG)
+  if (Math.abs(next.x - current.x) < dead && Math.abs(next.y - current.y) < dead) return null
+  return next
+}
+
+/** One frame of exponential easing, written into `cur` (no allocation). dt in ms. */
+export function easeTiltInPlace(cur: Tilt, target: Tilt, dtMs: number, tauMs: number = TILT.tauMs): Tilt {
   const k = 1 - Math.exp(-Math.max(0, dtMs) / tauMs)
-  return { x: cur.x + (target.x - cur.x) * k, y: cur.y + (target.y - cur.y) * k }
+  const c = cur as { x: number; y: number }
+  c.x += (target.x - c.x) * k
+  c.y += (target.y - c.y) * k
+  return cur
+}
+
+/** Pure version of the above: frame-rate independent, returns a new tilt. */
+export function easeTilt(cur: Tilt, target: Tilt, dtMs: number, tauMs: number = TILT.tauMs): Tilt {
+  return easeTiltInPlace({ x: cur.x, y: cur.y }, target, dtMs, tauMs)
 }
 
 /** True once the tilt has settled on the target (stop the loop). */
@@ -115,11 +174,66 @@ export function cardShadow(t: Tilt, maxDeg: number = TILT.maxDeg): string {
 }
 
 /**
- * Extra rotation (radians about y) of the dot relief during the fly-in / scrub (dots only), so the noise cloud reads as a volume
+ * Extra rotation (radians about y) of the dot relief during the fly-in / scrub (dots only); 0 from RELIEF_GONE_AT on, so the noise cloud reads as a volume
  * turning into place. 0 at p = 1 and under reduced motion.
  */
 export function flySwing(p: number, enabled: boolean): number {
   if (!enabled) return 0
-  const k = 1 - clamp01(p)
+  const k = clamp01(1 - clamp01(p) / RELIEF_GONE_AT)
   return 0.5 * k * k * k
+}
+
+/**
+ * Scale of the relief z over progress: 1 at noise, 0 from p = 0.7 on, so landed dots sit exactly
+ * on their grid targets (flat) when the crisp image fades in. 0 when motion is off.
+ */
+export function reliefScale(p: number, enabled: boolean): number {
+  if (!enabled) return 0
+  return clamp01(1 - clamp01(p) / RELIEF_GONE_AT)
+}
+
+/**
+ * TS mirror of the vertex shader's projection (rotation about the frame centre, then
+ * perspective). x, y in frame fractions, z in frame widths. Used to test where dots land.
+ */
+export function project(
+  x: number,
+  y: number,
+  z: number,
+  rot: { x: number; y: number },
+  aspect: number,
+  focal: number,
+): { x: number; y: number; scale: number } {
+  let vx = x - 0.5
+  let vy = (y - 0.5) / aspect
+  let vz = z
+  const cx = Math.cos(rot.x), sx = Math.sin(rot.x), cy = Math.cos(rot.y), sy = Math.sin(rot.y)
+  ;[vy, vz] = [vy * cx - vz * sx, vy * sx + vz * cx]
+  ;[vx, vz] = [vx * cy + vz * sy, -vx * sy + vz * cy]
+  const scale = focal / (focal - vz)
+  return { x: 0.5 + vx * scale, y: 0.5 + vy * aspect * scale, scale }
+}
+
+export interface PointerLike {
+  target: unknown
+  clientX: number
+  clientY: number
+  offsetX: number
+  offsetY: number
+}
+
+/**
+ * Pointer position in the button's layout px that stays correct while the frame is CSS-tilted.
+ * offsetX/Y are in the target's own coordinates, so use them when the target is the button;
+ * otherwise fall back to `rectMaths` (getBoundingClientRect based, only exact when flat).
+ */
+export function pointerLocal(
+  e: PointerLike,
+  button: unknown,
+  rectMaths: (e: PointerLike) => { x: number; y: number },
+): { x: number; y: number } {
+  if (e.target === button && Number.isFinite(e.offsetX) && Number.isFinite(e.offsetY)) {
+    return { x: e.offsetX, y: e.offsetY }
+  }
+  return rectMaths(e)
 }

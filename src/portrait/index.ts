@@ -31,9 +31,9 @@ import {
   WebGLRenderer,
 } from 'three'
 import {
-  FLAT, cardTransform, cardShadow, easeTilt, flySwing, tiltEnabled, tiltFromOrientation, tiltFromPointer,
-  tiltSettled, type Tilt,
+  cardTransform, cardShadow, flySwing, pointerLocal, reliefScale, tiltEnabled, type Tilt,
 } from './depth'
+import { bindTilt, createTiltLoop } from './tilt'
 import { makeScatter, parseDots, type DotGrid, type DotsFile } from './dots'
 import { LENS, defaultCentre, lensView, localPoint, type LensState } from './lens'
 import { fragmentShader, vertexShader } from './shaders'
@@ -160,6 +160,7 @@ function createGL(grid: DotGrid, seed: number): GL | null {
         uOpacity: { value: TIMING.dotOpacity },
         uStartScale: { value: TIMING.startScale },
         uAspect: { value: grid.aspect },
+        uRelief: { value: 0 },
         uRot: { value: new Vector2(0, 0) },
         // Raw sRGB #FF2E4D: the shader writes it as-is, matching the CSS colour.
         uColor: { value: new Vector3(1, 0x2e / 255, 0x4d / 255) },
@@ -228,6 +229,12 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
     'transition:opacity .2s ease;', created, 't = 0 · original')
   ring.setAttribute('aria-hidden', 'true')
   lensTag.setAttribute('aria-hidden', 'true')
+  // Anything already in the button (e.g. the static fallback image) must not take pointer events:
+  // the button has to be the event target so offsetX/Y stay exact under the card tilt.
+  const passive = Array.from(button.children)
+    .filter((c): c is HTMLElement => c instanceof HTMLElement)
+    .map((c) => [c, c.style.pointerEvents] as const)
+  for (const [c] of passive) c.style.pointerEvents = 'none'
   const layers: HTMLElement[] = [crisp, original, ring, lensTag]
   button.prepend(...layers)
   if (!button.querySelector('.portrait-tag, [data-portrait-tag]')) {
@@ -310,12 +317,14 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
 
   const now = () => performance.now()
 
-  // Card tilt: eased value and target. The whole frame tilts in CSS; the crisp image is never faded.
-  let tilt: Tilt = FLAT
-  let tiltTarget: Tilt = FLAT
-  let tiltRaf = 0
-  let tiltLast = 0
+  // Card tilt: the whole frame tilts in CSS; the crisp image is never faded.
   const tiltOn = tiltEnabled(reduced, true)
+  const tiltLoop = createTiltLoop(tiltOn, {
+    raf: (cb) => requestAnimationFrame(cb),
+    caf: (id) => cancelAnimationFrame(id),
+    now,
+    apply: (t) => applyCard(t),
+  })
 
   function render(): void {
     if (!gl) return
@@ -323,6 +332,7 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
     u.uTime.value = timeline.progress * TOTAL
     // Depth relief only shows while the dots do (fly-in, scrubbing): a turn that dies out at p = 1.
     u.uRot.value.set(0, flySwing(timeline.progress, tiltOn))
+    u.uRelief.value = reliefScale(timeline.progress, tiltOn)
     gl.renderer.render(gl.scene, gl.camera)
   }
 
@@ -340,29 +350,11 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
     emit()
   }
 
-  function tiltFrame(t: number): void {
-    tiltRaf = 0
-    if (disposed) return
-    tilt = easeTilt(tilt, tiltTarget, t - tiltLast)
-    tiltLast = t
-    const settled = tiltSettled(tilt, tiltTarget)
-    if (settled) tilt = tiltTarget
-    applyCard()
-    if (!settled) tiltRaf = requestAnimationFrame(tiltFrame)
-  }
-
-  function applyCard(): void {
+  function applyCard(tilt: Tilt): void {
     const flat = tilt.x === 0 && tilt.y === 0
     frame!.style.transform = flat ? '' : cardTransform(tilt)
     frame!.style.boxShadow = flat ? '' : cardShadow(tilt)
     frame!.style.willChange = flat ? '' : 'transform'
-  }
-
-  function setTiltTarget(t: Tilt): void {
-    tiltTarget = t
-    if (!tiltOn || tiltRaf || disposed) return
-    tiltLast = now()
-    tiltRaf = requestAnimationFrame(tiltFrame)
   }
 
   function loop(): void {
@@ -494,33 +486,27 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
   // Lens hit-testing stays correct under the tilt because the lens uses offsetX/Y, which the
   // browser reports in the element's own (untransformed) coordinates. Phones use deviceorientation
   // where it fires without a permission prompt (iOS's prompt is skipped).
-  if (!reduced) {
-    on<PointerEvent>(frame, 'pointermove', (e) => {
-      if (e.pointerType === 'touch') return
-      const w = button.offsetWidth
-      const h = button.offsetHeight
-      if (!w || !h) return
-      const p = pointerInButton(e)
-      setTiltTarget(tiltFromPointer(p.x / w, p.y / h))
-    })
-    on(frame, 'pointerleave', () => setTiltTarget(FLAT))
-    const needsPermission =
+  bindTilt({
+    enabled: tiltOn,
+    frame,
+    win: window,
+    signal: ac.signal,
+    loop: tiltLoop,
+    button,
+    size: () => ({ w: button.offsetWidth, h: button.offsetHeight }),
+    rectMaths: (e) => toLocal(e as unknown as MouseEvent),
+    visible: () => visible,
+    angle: () => (typeof screen !== 'undefined' && screen.orientation ? screen.orientation.angle : 0),
+    hoverDevice: typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches,
+    needsPermission:
       typeof DeviceOrientationEvent !== 'undefined' &&
-      typeof (DeviceOrientationEvent as unknown as { requestPermission?: unknown }).requestPermission === 'function'
-    const hoverDevice = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches
-    if (!needsPermission && !hoverDevice) {
-      on<DeviceOrientationEvent>(window, 'deviceorientation', (e) => {
-        if (e.beta == null || e.gamma == null) return // desktop Chrome fires one empty event
-        setTiltTarget(tiltFromOrientation(e.beta, e.gamma))
-      })
-    }
-  }
+      typeof (DeviceOrientationEvent as unknown as { requestPermission?: unknown }).requestPermission === 'function',
+  })
 
   // Pointer in the button's layout px, correct even while the frame is tilted: offsetX/Y are
   // reported in the target's own coordinate space. Fall back to the rect maths otherwise.
   function pointerInButton(e: MouseEvent): { x: number; y: number } {
-    if (e.target === button && Number.isFinite(e.offsetX)) return { x: e.offsetX, y: e.offsetY }
-    return toLocal(e)
+    return pointerLocal(e, button, (ev) => toLocal(ev as unknown as MouseEvent))
   }
   const toLocal = (e: MouseEvent) => {
     // Layers are positioned inside the border, so measure from the padding box.
@@ -603,7 +589,9 @@ export function mountPortrait(el: HTMLElement, opts: PortraitOptions = {}): Port
       if (disposed) return
       disposed = true
       cancelAnimationFrame(raf)
-      cancelAnimationFrame(tiltRaf)
+      tiltLoop.dispose()
+      frame!.style.transform = frame!.style.boxShadow = frame!.style.willChange = ''
+      for (const [c, pe] of passive) c.style.pointerEvents = pe
       clearTimeout(announceTimer)
       listeners.clear()
       ac.abort()
