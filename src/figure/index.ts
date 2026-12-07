@@ -31,6 +31,25 @@ import {
 import { spreadFactors, spreadPosition } from './fit'
 import { SVGView } from './svg'
 import type { FigureView } from './view'
+import {
+  canEmbed,
+  computeYou,
+  dispatchVisit,
+  embedDetail,
+  embedOnEnter,
+  EVENT_EMBED,
+  EVENT_FOCUS,
+  EVENT_UNEMBED,
+  fmtScore,
+  focusDetail,
+  loadingText,
+  LOADING_TEXT,
+  TOP_K,
+  youCaption,
+  youStatus,
+  type Embedder,
+  type YouResult,
+} from './you'
 
 export interface FigureOptions {
   /** Override prefers-reduced-motion (default: read from the OS). */
@@ -42,6 +61,8 @@ export interface FigureOptions {
    * step with the mode and hides it when it falls back to the 2D SVG scatter.
    */
   flattenButton?: HTMLButtonElement | null
+  /** The figure's <figcaption>: becomes "Fig. 1b. You, embedded. Nearest: ..." while a sentence is placed. */
+  caption?: HTMLElement | null
 }
 
 export interface FigureHandle {
@@ -145,6 +166,34 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   hint.setAttribute('aria-hidden', 'true') // the status line announces the same thing
   searchRow.append(searchLabel, prompt, input, hint)
 
+  // "You, embedded": thin infrared threads, the dot (drops in), score tags and a remove chip.
+  const youLayer = h('div', 'fig1__you')
+  youLayer.hidden = true
+  const youSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  youSvg.setAttribute('class', 'fig1__you-lines')
+  youSvg.setAttribute('aria-hidden', 'true')
+  const youLines = Array.from({ length: TOP_K }, () => {
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+    youSvg.append(l)
+    return l
+  })
+  const youScores = Array.from({ length: TOP_K }, () => {
+    const s = h('span', 'fig1__you-score')
+    s.setAttribute('aria-hidden', 'true')
+    return s
+  })
+  const youDot = h('div', 'fig1__you-dot')
+  const youCore = h('span', 'fig1__you-core')
+  youCore.setAttribute('aria-hidden', 'true')
+  const youTag = h('span', 'fig1__you-tag', 'you')
+  const youRemove = h('button', 'fig1__you-remove', '×')
+  youRemove.type = 'button'
+  youRemove.setAttribute('aria-label', 'Remove me from the figure')
+  youRemove.title = 'Remove me'
+  youTag.append(youRemove)
+  youDot.append(youCore, youTag)
+  youLayer.append(youSvg, ...youScores, youDot)
+
   const card = h('div', 'fig1__card')
   card.setAttribute('aria-hidden', 'true')
   const cardMeta = h('p', 'fig1__card-meta')
@@ -244,7 +293,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   nudgePlay.setAttribute('aria-label', 'Play Nearest Neighbour')
   nudge.append(h('span', 'fig1__nudge-text', 'think you can read embeddings?'), nudgePlay)
 
-  plot.append(canvasLayer, labelLayer, gameLine, card, searchRow, axisX, axisY, axisZ, edgeX, edgeY, gameLayer)
+  plot.append(canvasLayer, labelLayer, youLayer, gameLine, card, searchRow, axisX, axisY, axisZ, edgeX, edgeY, gameLayer)
   root.append(plot, nudge, status, list)
   el.replaceChildren(root)
 
@@ -282,6 +331,19 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   let lookPick = -1
   let lookBest = -1
   let lookHidden = -1
+  /** The placed "you" dot: the result and its position in the stretched view space. */
+  let you: { result: YouResult; pos: [number, number, number] } | null = null
+  let embedSeq = 0
+  let embedding = false
+  /** A hint line that replaces the live search hint (loading / placed), or null. */
+  let hintNote: string | null = null
+  const youScreen: ScreenPoint = { x: NaN, y: NaN, depth: Infinity }
+  const youSeg = allocSegment()
+  const youLast = new Float32Array(TOP_K * 4 + 2).fill(NaN)
+  const youScoreLast = new Float32Array(TOP_K * 2 + TOP_K * 4 + 2).fill(NaN)
+  const captionHome = opts.caption?.innerHTML ?? null
+  let lastFocusId = ''
+  let lastFocusAt = -Infinity
 
   const screen: ScreenPoint[] = items.map(() => ({ x: NaN, y: NaN, depth: Infinity }))
   const clusterScreen: ScreenPoint[] = clusterIds.map(() => ({ x: NaN, y: NaN, depth: Infinity }))
@@ -294,7 +356,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const zRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
   const edgeXRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
   const edgeYRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
-  let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect]
+  /** The dot and the three score tags, so item labels keep clear of them (mutated in place each frame). */
+  const youRects: Rect[] = Array.from({ length: TOP_K + 1 }, () => ({ x: -1000, y: -1000, w: 0, h: 0 }))
+  let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect, ...youRects]
   const lastX = new Float32Array(L.n).fill(NaN)
   const lastY = new Float32Array(L.n).fill(NaN)
   const lastVis = new Uint8Array(L.n).fill(2)
@@ -360,7 +424,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       lab.classList.toggle('is-pick', pick)
       lab.classList.toggle('is-hover', i === hovered && !revealing)
       lab.classList.toggle('is-dim', styles.alpha[i] < 1 && !pick)
-      L.forced[i] = hot || pick || i === hovered ? 1 : 0
+      L.forced[i] = hot || pick || i === hovered || (you !== null && !look && you.result.indices.includes(i)) ? 1 : 0
       L.wide[i] = it.kind === 'project' ? 1 : 0
       // The pick's label keeps clear of its ring (and the italic overhang).
       baseR[i] = styles.size[i] / 2 + (pick ? PICK_LABEL_EXTRA_PX : 0)
@@ -426,6 +490,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       fadeAll[n + k] = f
     }
     placeAxes()
+    frameYou()
     // Nearer labels first, so far ones give way when they collide.
     const o = cues ? depthOrder(order, fadeAll, L.forced, DEPTH_ORDER_STRENGTH * depth, placeOrder) : order
     layoutLabels(L, o, width, height, reservedAll, avoidSeg)
@@ -682,6 +747,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function openPanel(i: number): void {
+    visitFocus(items[i].id)
     panel.open(panelContent(i), buttons[i] ?? null)
     updateCard()
   }
@@ -703,17 +769,15 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     const parsed = parseLaunch(q)
     search = parsed.play ? EMPTY_SEARCH : searchState(parsed.query, items)
     const launch = parsed.play ? PLAY_TARGET : launchTarget(search, items)
-    const hintText = launchHint(launch)
-    if (hintText) {
-      const key = h('span', 'fig1__hint-key', '↵')
-      hint.replaceChildren(key, ` ${hintText}`)
-    } else {
-      hint.replaceChildren()
-    }
+    const wantsEmbed = !parsed.play && !parsed.explicitOpen && embedOnEnter(parsed.query, search.ranked.length)
+    const hintText = wantsEmbed ? 'embed me' : launchHint(launch)
+    writeHint(hintText, !parsed.play && canEmbed(parsed.query), wantsEmbed)
     if (parsed.play) {
       status.textContent = 'Press Enter to play Nearest Neighbour, a five-round game in this figure.'
     } else if (!search.query) {
       status.textContent = ''
+    } else if (wantsEmbed) {
+      status.textContent = `${search.ranked.length === 0 ? `No matches for “${search.query}”.` : `${search.ranked.length} matches.`} Press Enter to embed it as a sentence and see where you land.`
     } else if (search.ranked.length === 0) {
       status.textContent = `No matches for “${search.query}”.`
     } else {
@@ -729,7 +793,219 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function onInput(): void {
     if (game) return
+    hintNote = embedding ? hintNote : null
     runSearch(input.value)
+  }
+
+  /** The live hint under the input: "↵ <text>" plus, for any real text, a pointer-friendly "embed me" button. */
+  function writeHint(text: string, offerEmbed: boolean, enterEmbeds: boolean): void {
+    if (hintNote !== null) {
+      hint.replaceChildren(hintNote)
+      return
+    }
+    const parts: (string | Node)[] = []
+    if (text) parts.push(h('span', 'fig1__hint-key', '↵'), ` ${text}`)
+    if (offerEmbed && !enterEmbeds) {
+      const b = h('button', 'fig1__hint-embed', text ? 'or embed me' : 'embed me')
+      b.type = 'button'
+      b.tabIndex = -1 // pointer helper; Enter on a sentence is the keyboard way
+      parts.push(' ', b)
+    }
+    hint.replaceChildren(...parts)
+  }
+
+  function setHintNote(text: string | null): void {
+    hintNote = text
+    if (text !== null) hint.replaceChildren(text)
+    else runSearch(input.value)
+  }
+
+  // ---------- You, embedded (feature: place a sentence in the cloud) ----------
+  function visitFocus(id: string): void {
+    const now = performance.now()
+    if (id === lastFocusId && now - lastFocusAt < 250) return
+    lastFocusId = id
+    lastFocusAt = now
+    dispatchVisit(window, EVENT_FOCUS, focusDetail(id))
+  }
+
+  function setCaption(r: YouResult | null): void {
+    const cap = opts.caption
+    if (!cap || captionHome === null) return
+    if (!r) {
+      cap.innerHTML = captionHome
+      return
+    }
+    const c = youCaption(r)
+    const label = h('b', '', c.label)
+    const clear = h('button', 'fig1__you-clear', 'remove me')
+    clear.type = 'button'
+    clear.addEventListener('click', removeYou)
+    cap.replaceChildren(label, c.text + ' ', clear)
+  }
+
+  /** Embed the sentence (loading the model on first use), then drop the dot in. */
+  async function embedYou(raw: string): Promise<void> {
+    const q = raw.trim()
+    if (!canEmbed(q) || game || vm.busy || disposed) return
+    const seq = ++embedSeq
+    embedding = true
+    setHintNote(LOADING_TEXT)
+    status.textContent = 'Loading the embedding model, 23 MB, once.'
+    let embedder: Embedder | null = null
+    try {
+      const mod = await import('./you-model')
+      embedder = await mod.loadEmbedder((pct) => {
+        if (seq === embedSeq && !disposed) setHintNote(loadingText(pct))
+      })
+    } catch {
+      embedder = null // offline, blocked or an old browser: keyword fallback below
+    }
+    if (seq !== embedSeq || disposed) return
+    setHintNote(embedder ? 'embedding…' : 'model unavailable · approximate keyword match')
+    const result = await computeYou(q, items, embedder)
+    if (seq !== embedSeq || disposed || game) return
+    embedding = false
+    if (!result) {
+      setHintNote('no keyword overlap · try other words')
+      status.textContent = 'The model could not load, and no keywords overlap. Try other words.'
+      return
+    }
+    placeYou(result)
+  }
+
+  function placeYou(result: YouResult): void {
+    you = { result, pos: spreadPosition(result.position, spread) }
+    // Infrared belongs to one thing at a time: drop the search highlight the sentence triggered.
+    search = EMPTY_SEARCH
+    root.classList.remove('is-searching')
+    result.nearest.forEach((nb, k) => {
+      youScores[k].textContent = fmtScore(nb.score)
+    })
+    youScores.forEach((el, k) => {
+      el.hidden = k >= result.nearest.length
+    })
+    youLines.forEach((l, k) => l.toggleAttribute('hidden', k >= result.nearest.length))
+    youLayer.hidden = false
+    youLast.fill(NaN)
+    youScoreLast.fill(NaN)
+    // Re-run the drop for a re-embed. Reduced motion: no animation at all, it just appears.
+    youLayer.classList.remove('is-dropping')
+    if (!reduced) {
+      void youLayer.offsetWidth
+      youLayer.classList.add('is-dropping')
+    }
+    measureYou()
+    setCaption(result)
+    setHintNote(result.approximate ? 'approximate · matched on keywords' : 'placed · edit and ↵ to re-embed')
+    status.textContent = youStatus(result)
+    if (view.kind === 'webgl') {
+      vm.frameTo(view.localOf(you.pos))
+      touch()
+    }
+    root.classList.add('has-you')
+    dispatchVisit(window, EVENT_EMBED, embedDetail(result))
+    applyState()
+  }
+
+  function removeYou(): void {
+    embedSeq++
+    embedding = false
+    if (hintNote !== null) setHintNote(null)
+    if (!you) return
+    you = null
+    youLayer.hidden = true
+    youLayer.classList.remove('is-dropping')
+    root.classList.remove('has-you')
+    for (const r of youRects) {
+      r.x = r.y = -1000
+      r.w = r.h = 0
+    }
+    setCaption(null)
+    status.textContent = 'Removed you from the figure.'
+    dispatchVisit(window, EVENT_UNEMBED, {})
+    applyState()
+  }
+
+  let youTagW = 0
+  let youScoreSize = { w: 0, h: 0 }
+  function measureYou(): void {
+    youTagW = youTag.offsetWidth
+    youScoreSize = { w: youScores[0].offsetWidth, h: youScores[0].offsetHeight }
+  }
+
+  const YOU_R = 8
+  /** Every frame: project the dot, draw the threads to its nearest items and reserve their space for the labels. */
+  function frameYou(): void {
+    const shown = you !== null && !look
+    if (youLayer.hidden === shown) youLayer.hidden = !shown
+    if (!you || !shown) {
+      for (const r of youRects) r.x = r.y = -1000
+      return
+    }
+    view.projectPosition(you.pos, youScreen)
+    const on = youScreen.depth >= -1 && youScreen.depth <= 1
+    const L0 = youLast
+    const dotRect = youRects[0]
+    if (!on) {
+      for (const r of youRects) r.x = r.y = -1000
+      youDot.style.visibility = 'hidden'
+      return
+    }
+    youDot.style.visibility = ''
+    if (Math.abs(youScreen.x - L0[0]) > 0.05 || Math.abs(youScreen.y - L0[1]) > 0.05 || L0[0] !== L0[0]) {
+      youDot.style.transform = `translate(${youScreen.x.toFixed(1)}px, ${youScreen.y.toFixed(1)}px)`
+      L0[0] = youScreen.x
+      L0[1] = youScreen.y
+    }
+    dotRect.x = youScreen.x - YOU_R - 3
+    dotRect.y = youScreen.y - YOU_R - 3
+    dotRect.w = YOU_R * 2 + 6 + youTagW + 6
+    dotRect.h = YOU_R * 2 + 6
+    const idx = you.result.indices
+    for (let k = 0; k < TOP_K; k++) {
+      const rect = youRects[k + 1]
+      const nb = idx[k]
+      const seg = nb === undefined ? null : connector(youScreen, screen[nb], YOU_R, styles.size[nb] / 2, 1, youSeg)
+      const line = youLines[k]
+      const o = 2 + k * 4
+      if (!seg) {
+        if (!Number.isNaN(L0[o])) {
+          line.setAttribute('visibility', 'hidden')
+          L0[o] = NaN
+        }
+        youScores[k].style.visibility = 'hidden'
+        rect.x = rect.y = -1000
+        rect.w = rect.h = 0
+        continue
+      }
+      if (Number.isNaN(L0[o])) line.removeAttribute('visibility')
+      if (Math.abs(seg.x1 - L0[o]) > 0.05 || Math.abs(seg.y1 - L0[o + 1]) > 0.05 || Math.abs(seg.x2 - L0[o + 2]) > 0.05 || Math.abs(seg.y2 - L0[o + 3]) > 0.05 || Number.isNaN(L0[o])) {
+        line.setAttribute('x1', seg.x1.toFixed(1))
+        line.setAttribute('y1', seg.y1.toFixed(1))
+        line.setAttribute('x2', seg.x2.toFixed(1))
+        line.setAttribute('y2', seg.y2.toFixed(1))
+        L0[o] = seg.x1
+        L0[o + 1] = seg.y1
+        L0[o + 2] = seg.x2
+        L0[o + 3] = seg.y2
+      }
+      // The score tag rides the middle of its thread, kept inside the plot.
+      const w = youScoreSize.w
+      const hh = youScoreSize.h
+      rect.w = w
+      rect.h = hh
+      rect.x = Math.min(Math.max(0, (seg.x1 + seg.x2) / 2 - w / 2), Math.max(0, width - w))
+      rect.y = Math.min(Math.max(0, (seg.y1 + seg.y2) / 2 - hh / 2), Math.max(0, height - hh))
+      const sc = youScores[k]
+      sc.style.visibility = ''
+      const so = TOP_K * 4 + 2 + k * 2
+      if (Math.abs(rect.x - youScoreLast[so]) > 0.05 || Math.abs(rect.y - youScoreLast[so + 1]) > 0.05 || Number.isNaN(youScoreLast[so])) {
+        sc.style.transform = `translate(${rect.x.toFixed(1)}px, ${rect.y.toFixed(1)}px)`
+        youScoreLast[so] = rect.x
+        youScoreLast[so + 1] = rect.y
+      }
+    }
   }
 
   function onSearchKey(e: KeyboardEvent): void {
@@ -739,11 +1015,18 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
         void startGame()
         return
       }
+      const parsed = parseLaunch(input.value)
+      if (!parsed.explicitOpen && embedOnEnter(parsed.query, search.ranked.length)) {
+        void embedYou(parsed.query)
+        return
+      }
       const launch = launchTarget(search, items)
       if (launch?.kind === 'open') {
+        if (search.best) visitFocus(search.best)
         openUrl(launch.url)
         status.textContent = `Opening ${urlHost(launch.url)} in a new tab.`
       } else if (launch?.kind === 'focus') {
+        visitFocus(launch.id)
         frameTo(indexOf(launch.id))
       }
     } else if (e.key === 'Escape') {
@@ -790,7 +1073,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function onPointerDown(e: PointerEvent): void {
-    if (e.button !== 0 || searchRow.contains(e.target as Node) || card.contains(e.target as Node)) return
+    if (e.button !== 0 || searchRow.contains(e.target as Node) || card.contains(e.target as Node) || youRemove.contains(e.target as Node)) return
     vm.grab(e.timeStamp) // grabbing the cloud stops it
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: { yaw: target.yaw, pitch: target.pitch }, moved: false }
     touch()
@@ -864,6 +1147,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       setHover(i, 'tap')
     } else {
       armed = -1
+      visitFocus(items[i].id)
       openUrl(url)
     }
   }
@@ -944,6 +1228,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     nudge.hidden = true
   }
 
+  function onHintClick(e: MouseEvent): void {
+    if ((e.target as Element).closest('.fig1__hint-embed')) void embedYou(input.value)
+  }
+
   function onNudgeClick(): void {
     void startGame()
   }
@@ -967,7 +1255,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (result) boxes.push(...(result.classList.contains('nn-result--end') ? [result] : Array.from(result.children)))
     measureAxes()
     reserved = boxes.map(rel)
-    reservedAll = [...reserved, zRect, edgeXRect, edgeYRect]
+    reservedAll = [...reserved, zRect, edgeXRect, edgeYRect, ...youRects]
     markDirty()
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
@@ -1003,6 +1291,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   list.addEventListener('focusout', onListBlur)
   list.addEventListener('click', onListClick)
   nudgePlay.addEventListener('click', onNudgeClick)
+  hint.addEventListener('click', onHintClick)
+  youRemove.addEventListener('click', removeYou)
   opts.flattenButton?.addEventListener('click', onFlattenClick)
   syncFlattenButton()
   const fontsReady = document.fonts?.ready
@@ -1085,6 +1375,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     vm.gameStarted()
     touch()
     markDirty()
+    embedSeq++ // a sentence still being embedded is dropped; the game plays on the plain map
+    embedding = false
+    hintNote = null
     input.value = ''
     runSearch('')
     hovered = -1
@@ -1134,6 +1427,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (i < 0) return
     setHover(i, 'api')
     frameTo(i)
+    visitFocus(id)
     status.textContent = showingText(items[i].title)
   }
 
@@ -1164,6 +1458,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       window.clearTimeout(idleTimer)
       window.clearInterval(nudgeTimer)
       nudgePlay.removeEventListener('click', onNudgeClick)
+      hint.removeEventListener('click', onHintClick)
+      youRemove.removeEventListener('click', removeYou)
+      embedSeq++
+      if (you) setCaption(null)
       opts.flattenButton?.removeEventListener('click', onFlattenClick)
       ro?.disconnect()
       io?.disconnect()

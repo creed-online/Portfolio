@@ -91,8 +91,8 @@ describe('Fig. 1 axis labels and button a11y', () => {
 describe('edge label rects are reserved', () => {
   const idx = read('src/figure/index.ts')
   it('reserves UMAP-1/2 rects alongside UMAP-3 and collapses them when hidden', () => {
-    expect(idx).toContain('reservedAll = [...reserved, zRect, edgeXRect, edgeYRect]')
-    expect(idx).toContain('let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect]')
+    expect(idx).toContain('reservedAll = [...reserved, zRect, edgeXRect, edgeYRect, ...youRects]')
+    expect(idx).toContain('let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect, ...youRects]')
     const body = idx.slice(idx.indexOf('function placeEdge'), idx.indexOf('function placeAxes'))
     expect(body).toContain('rect.w = rect.h = 0')
     expect(body).toContain('rotatedRect(')

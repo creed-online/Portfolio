@@ -29,5 +29,9 @@ export interface FigureView {
   readonly edges: { x: EdgeAnchor; y: EdgeAnchor }
   /** Group-local position of item i (scaled), for framing. Not used by the SVG view. */
   local(i: number): readonly number[]
+  /** Group-local position of an arbitrary point given in item-position space (the "you" dot), for framing. */
+  localOf(position: readonly number[]): readonly number[]
+  /** Project a point in item-position space with the matrix of the last frame(); same output as frame() writes for items. */
+  projectPosition(position: readonly number[], out: ScreenPoint): void
   dispose(): void
 }

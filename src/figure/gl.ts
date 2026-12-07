@@ -324,6 +324,23 @@ export class GLView implements FigureView {
     return this.locals[i]
   }
 
+  private readonly tmp = [0, 0, 0]
+
+  private toLocal(p: readonly number[], out: number[]): number[] {
+    out[0] = p[0] * this.fit.sx
+    out[1] = p[1] * this.fit.sy
+    out[2] = (p[2] ?? 0) * this.fit.sz * DEPTH_SPAN
+    return out
+  }
+
+  localOf(position: readonly number[]): readonly number[] {
+    return this.toLocal(position, [0, 0, 0])
+  }
+
+  projectPosition(position: readonly number[], out: ScreenPoint): void {
+    projectToScreen(this.toLocal(position, this.tmp), this.mvp.elements, this.width, this.height, out)
+  }
+
   frame(rotation: Rotation, items: ScreenPoint[], clusters: ScreenPoint[]): void {
     this.group.rotation.set(rotation.pitch, rotation.yaw, 0)
     this.group.updateMatrixWorld()

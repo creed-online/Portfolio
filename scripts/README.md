@@ -14,3 +14,12 @@ python -m venv .venv
 Cluster names default to the most frequent tag in each cluster. To override,
 edit `scripts/cluster_names.json` (`{"0": "Name", ...}`, cluster index -> name)
 and re-run. Cluster indexes depend on the seed and data, so re-check after edits.
+
+## Browser embedding check (Fig. 1b, "You, embedded")
+
+`node scripts/check-browser-embeddings.mjs [q8|fp32] [count]` embeds item texts with transformers.js
+(`Xenova/all-MiniLM-L6-v2`, mean pooling, L2-normalised: the same model as `embed.py`) and prints the
+cosine against the stored vectors. Not part of CI (it downloads the model). Results on all 16 items:
+
+- `q8` (the ~23 MB weights the site loads): min 0.9901, mean 0.9927.
+- `fp32` (~90 MB): min 0.9975, mean 0.9998.
