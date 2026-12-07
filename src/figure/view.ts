@@ -13,6 +13,17 @@ export interface FigureView {
    * position (CSS px inside the plot) into the preallocated arrays.
    */
   frame(rotation: Rotation, items: ScreenPoint[], clusters: ScreenPoint[]): void
+  /**
+   * How 3D the view is: 1 = full depth, 0 = flat (z collapsed, no depth cues, no frame).
+   * The SVG fallback is always flat and ignores this.
+   */
+  setDepth(amount: number): void
+  /** Per item (and cluster anchor), set by frame(): opacity factor and dot size scale from depth (1 = no cue). */
+  readonly fade: Float32Array
+  readonly clusterFade: Float32Array
+  readonly scale: Float32Array
+  /** Set by frame(): where the "UMAP-3" axis label goes (CSS px in the plot), or NaN. */
+  readonly zAxis: { x: number; y: number }
   /** Group-local position of item i (scaled), for framing. Not used by the SVG view. */
   local(i: number): readonly number[]
   dispose(): void

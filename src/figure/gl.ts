@@ -1,12 +1,24 @@
 import * as THREE from 'three'
 import type { EmbeddedProject } from '../data/projects'
 import { projectToScreen, type ScreenPoint } from '../latent/pick'
+import { depthFade, depthNorm, FAR_ALPHA, FAR_SCALE } from './orbit'
 import { fitDistanceFactor, MARGINS, worldFit, type WorldFit } from './fit'
 import type { Rotation } from './rotation'
 import { HOT_RING_PX, INFRARED, INK, PAPER, RING_WIDTH_PX, type PointStyles } from './styles'
 import type { FigureView } from './view'
 
 export const FOV_DEG = 25
+/** Depth of the cloud relative to the in-plane scale: less than 1 keeps perspective gentle and the dolly small. */
+const DEPTH_SPAN = 0.7
+const BOX_OPACITY = 0.16
+const AXES_OPACITY = 0.4
+/** Corner pairs (index = ix + 2 iy + 4 iz): the 12 edges of the box, then the 3 axes from corner 0. */
+const BOX_EDGES: readonly (readonly [number, number])[] = [
+  [0, 1], [2, 3], [4, 5], [6, 7],
+  [0, 2], [1, 3], [4, 6], [5, 7],
+  [0, 4], [1, 5], [2, 6], [3, 7],
+]
+const AXIS_EDGES: readonly (readonly [number, number])[] = [[0, 1], [0, 2], [0, 4]]
 const DISTANCE = 10
 
 const vertexShader = /* glsl */ `
@@ -15,17 +27,26 @@ attribute float aHot;
 attribute float aSize;
 attribute float aAlpha;
 uniform float uPixelRatio;
+uniform float uNear;
+uniform float uFar;
+uniform float uAmount;
 varying float vFill;
 varying float vHot;
 varying float vAlpha;
 varying float vSize;
 void main() {
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = aSize * uPixelRatio;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  // Depth cue (mirrors depthFade in orbit.ts): far dots shrink and fade. The hot match and the hovered dot are exempt.
+  float range = uFar - uNear;
+  float t = range > 1e-6 ? clamp((-mv.z - uNear) / range, 0.0, 1.0) : 0.0;
+  float k = (aHot > 0.5 || aFill > 1.5) ? 0.0 : t * uAmount;
+  float size = aSize * (1.0 - (1.0 - ${FAR_SCALE.toFixed(3)}) * k);
+  gl_PointSize = size * uPixelRatio;
   vFill = aFill;
   vHot = aHot;
-  vAlpha = aAlpha;
-  vSize = aSize;
+  vAlpha = aAlpha * (1.0 - (1.0 - ${FAR_ALPHA.toFixed(3)}) * k);
+  vSize = size;
 }
 `
 
@@ -101,6 +122,19 @@ export class GLView implements FigureView {
   private readonly clusterLocals: number[][]
   private readonly mvp = new THREE.Matrix4()
   private readonly world: Float32Array
+  private readonly boxMaterial: THREE.LineBasicMaterial
+  private readonly axesMaterial: THREE.LineBasicMaterial
+  private readonly boxGeometry = new THREE.BufferGeometry()
+  private readonly axesGeometry = new THREE.BufferGeometry()
+  /** Box corners (group-local), x fastest: index = ix + 2 iy + 4 iz. */
+  private readonly corners: number[][] = Array.from({ length: 8 }, () => [0, 0, 0])
+  private readonly zEnd = [0, 0, 0]
+  private depthAmount = 1
+  private readonly zScreen: ScreenPoint = { x: 0, y: 0, depth: 0 }
+  readonly fade: Float32Array
+  readonly clusterFade: Float32Array
+  readonly scale: Float32Array
+  readonly zAxis = { x: NaN, y: NaN }
   private fit: WorldFit = { sx: 1, sy: 1, sz: 1, ox: 0, oy: 0 }
   private readonly items: readonly EmbeddedProject[]
   private readonly clusterAnchors: readonly (readonly number[])[]
@@ -124,7 +158,11 @@ export class GLView implements FigureView {
     this.locals = items.map(() => [0, 0, 0])
     this.clusterLocals = clusterAnchors.map(() => [0, 0, 0])
     this.index = new Uint16Array(n)
-    this.world = new Float32Array(n * 3)
+    // Items first, then the 8 corners of the axis box, so the dolly keeps the frame inside the plot too.
+    this.world = new Float32Array((n + 8) * 3)
+    this.fade = new Float32Array(n).fill(1)
+    this.scale = new Float32Array(n).fill(1)
+    this.clusterFade = new Float32Array(clusterAnchors.length).fill(1)
     this.depth = new Float32Array(n)
     this.hot = new Float32Array(n)
     for (let i = 0; i < n; i++) this.index[i] = i
@@ -148,6 +186,9 @@ export class GLView implements FigureView {
         uRing: { value: RING_WIDTH_PX },
         uHotRing: { value: HOT_RING_PX },
         uPixelRatio: { value: this.renderer.getPixelRatio() },
+        uNear: { value: 0 },
+        uFar: { value: 0 },
+        uAmount: { value: 1 },
       },
       transparent: true,
       depthTest: false,
@@ -155,6 +196,18 @@ export class GLView implements FigureView {
     })
     this.points = new THREE.Points(this.geometry, this.material)
     this.points.frustumCulled = false
+    // Faint 3D frame (the cloud's bounding box) plus the three axes from its origin corner.
+    const ink = new THREE.Color(INK)
+    this.boxMaterial = new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: BOX_OPACITY, depthTest: false, depthWrite: false })
+    this.axesMaterial = new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: AXES_OPACITY, depthTest: false, depthWrite: false })
+    this.boxGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BOX_EDGES.length * 6), 3))
+    this.axesGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(AXIS_EDGES.length * 6), 3))
+    const boxLines = new THREE.LineSegments(this.boxGeometry, this.boxMaterial)
+    const axisLines = new THREE.LineSegments(this.axesGeometry, this.axesMaterial)
+    boxLines.frustumCulled = axisLines.frustumCulled = false
+    boxLines.renderOrder = -2
+    axisLines.renderOrder = -1
+    this.group.add(boxLines, axisLines)
     this.group.add(this.points)
     this.scene.add(this.group)
     this.camera.position.set(0, 0, DISTANCE)
@@ -174,16 +227,67 @@ export class GLView implements FigureView {
       const l = this.locals[i]
       l[0] = it.position[0] * fit.sx
       l[1] = it.position[1] * fit.sy
-      l[2] = it.position[2] * fit.sz
+      l[2] = it.position[2] * fit.sz * DEPTH_SPAN
       this.positions.set(l, i * 3)
     })
     this.clusterAnchors.forEach((p, k) => {
       const l = this.clusterLocals[k]
       l[0] = p[0] * fit.sx
       l[1] = p[1] * fit.sy
-      l[2] = p[2] * fit.sz
+      l[2] = p[2] * fit.sz * DEPTH_SPAN
     })
     this.geometry.attributes.position.needsUpdate = true
+    this.buildBox()
+  }
+
+  /** Bounding box of the scaled cloud, padded a little, as line segments in group-local space. */
+  private buildBox(): void {
+    const lo = [Infinity, Infinity, Infinity]
+    const hi = [-Infinity, -Infinity, -Infinity]
+    for (const l of this.locals) {
+      for (let a = 0; a < 3; a++) {
+        lo[a] = Math.min(lo[a], l[a])
+        hi[a] = Math.max(hi[a], l[a])
+      }
+    }
+    if (!Number.isFinite(lo[0])) return
+    for (let a = 0; a < 3; a++) {
+      // Pad by 4% of the span, but never leave a flat axis (z) with no depth at all.
+      const pad = Math.max((hi[a] - lo[a]) * 0.04, a === 2 ? this.fit.sz * 0.15 : 0)
+      lo[a] -= pad
+      hi[a] += pad
+    }
+    for (let c = 0; c < 8; c++) {
+      const k = this.corners[c]
+      k[0] = c & 1 ? hi[0] : lo[0]
+      k[1] = c & 2 ? hi[1] : lo[1]
+      k[2] = c & 4 ? hi[2] : lo[2]
+    }
+    const write = (geo: THREE.BufferGeometry, edges: readonly (readonly [number, number])[]) => {
+      const arr = geo.attributes.position.array as Float32Array
+      edges.forEach(([a, b], e) => {
+        arr.set(this.corners[a], e * 6)
+        arr.set(this.corners[b], e * 6 + 3)
+      })
+      geo.attributes.position.needsUpdate = true
+    }
+    write(this.boxGeometry, BOX_EDGES)
+    write(this.axesGeometry, AXIS_EDGES)
+    // The UMAP-3 label rides the middle of the bottom-right edge that runs along z.
+    const a = this.corners[1]
+    const b = this.corners[5]
+    this.zEnd[0] = a[0]
+    this.zEnd[1] = a[1]
+    this.zEnd[2] = (a[2] + b[2]) / 2
+  }
+
+  setDepth(amount: number): void {
+    this.depthAmount = Math.min(1, Math.max(0, amount))
+    // z is squashed before the rotation (group scale), so flat means a true 2D map seen at any angle.
+    this.group.scale.z = Math.max(this.depthAmount, 1e-4)
+    this.boxMaterial.opacity = BOX_OPACITY * this.depthAmount
+    this.axesMaterial.opacity = AXES_OPACITY * this.depthAmount
+    this.material.uniforms.uAmount.value = this.depthAmount
   }
 
   setStyles(s: PointStyles): void {
@@ -213,18 +317,45 @@ export class GLView implements FigureView {
       this.world[i * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
       this.world[i * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
     }
-    this.camera.position.z = DISTANCE * fitDistanceFactor(this.world, this.locals.length, this.fit, DISTANCE)
+    for (let c = 0; c < 8; c++) {
+      const l = this.corners[c]
+      const o = (this.locals.length + c) * 3
+      this.world[o] = m[0] * l[0] + m[4] * l[1] + m[8] * l[2] + m[12]
+      this.world[o + 1] = m[1] * l[0] + m[5] * l[1] + m[9] * l[2] + m[13]
+      this.world[o + 2] = m[2] * l[0] + m[6] * l[1] + m[10] * l[2] + m[14]
+    }
+    this.camera.position.z = DISTANCE * fitDistanceFactor(this.world, this.locals.length + (this.depthAmount > 0.01 ? 8 : 0), this.fit, DISTANCE)
     this.camera.updateMatrixWorld()
     this.mvp.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).multiply(this.group.matrixWorld)
     const e = this.mvp.elements
+    // Nearest and farthest view distance of the cloud: the range the depth cue is spread over.
+    const camZ = this.camera.position.z
+    let near = Infinity
+    let far = -Infinity
     for (let i = 0; i < this.locals.length; i++) {
+      const d = camZ - this.world[i * 3 + 2]
+      if (d < near) near = d
+      if (d > far) far = d
+    }
+    this.material.uniforms.uNear.value = near
+    this.material.uniforms.uFar.value = far
+    for (let i = 0; i < this.locals.length; i++) {
+      const f = depthFade(depthNorm(camZ - this.world[i * 3 + 2], near, far), this.depthAmount)
+      this.fade[i] = this.hot[i] > 0.5 ? 1 : f.alpha
+      this.scale[i] = this.hot[i] > 0.5 ? 1 : f.scale
       projectToScreen(this.locals[i], e, this.width, this.height, items[i])
       // The hot match always draws last (on top).
       this.depth[i] = this.hot[i] > 0.5 ? -Infinity : items[i].depth
     }
     for (let k = 0; k < this.clusterLocals.length; k++) {
       projectToScreen(this.clusterLocals[k], e, this.width, this.height, clusters[k])
+      const l = this.clusterLocals[k]
+      const wz = m[2] * l[0] + m[6] * l[1] + m[10] * l[2] + m[14]
+      this.clusterFade[k] = depthFade(depthNorm(camZ - wz, near, far), this.depthAmount).alpha
     }
+    projectToScreen(this.zEnd, e, this.width, this.height, this.zScreen)
+    this.zAxis.x = this.zScreen.depth >= -1 && this.zScreen.depth <= 1 ? this.zScreen.x : NaN
+    this.zAxis.y = this.zScreen.y
     // Back-to-front insertion sort of the draw order (tiny n, no allocation).
     const idx = this.index
     const dep = this.depth

@@ -14,7 +14,22 @@ import { allocSegment, connector, nearestCorner, type Segment } from './connecto
 import { markNudgeSeen, nudgeSeen, shouldNudge, type NudgeEvent } from './nudge'
 import { allocLabels, layoutLabels, MODE_CLUSTER, type Rect } from './labels'
 import { nearestNeighbours } from './neighbours'
-import { damp, dragRotation, rotationToward, swayYaw, type Rotation } from './rotation'
+import {
+  depthOrder,
+  flattenPose,
+  FLATTEN_S,
+  inertiaStep,
+  LABEL_MIN_FADE,
+  MAX_PITCH_3D,
+  nearestTurn,
+  orbitDrag,
+  orbitToward,
+  POSE_3D,
+  releaseVelocity,
+  trackVelocity,
+  type Pose,
+} from './orbit'
+import { damp, DRAG_RAD_PER_PX, dragRotation, rotationToward, swayYaw, type Rotation } from './rotation'
 import {
   allocStyles,
   EMPTY_SEARCH,
@@ -35,6 +50,11 @@ export interface FigureOptions {
   reducedMotion?: boolean
   /** Skip WebGL and draw the static SVG scatter. */
   forceFallback?: boolean
+  /**
+   * The page's "Flatten to 2D" / "Back to 3D" button. The figure wires it, keeps its label in
+   * step with the mode and hides it when it falls back to the 2D SVG scatter.
+   */
+  flattenButton?: HTMLButtonElement | null
 }
 
 export interface FigureHandle {
@@ -47,6 +67,8 @@ export interface FigureHandle {
   focusSearch(): void
   /** Start Nearest Neighbour (loads it on demand); no-op while a game is running. */
   startGame(): Promise<void>
+  /** Flatten to the 2D map (true) or go back to the 3D orbit (false); returns whether it is flat now. No-op on the SVG fallback. */
+  setFlat(flat: boolean): boolean
 }
 
 const PICK_RADIUS_PX = 14
@@ -60,6 +82,11 @@ const CARD_GRACE_MS = 220
 /** Extra room between the "your pick" label and its ring. */
 const PICK_LABEL_EXTRA_PX = 4
 const NUDGE_TICK_MS = 1000
+/** Weight of "nearer labels first" in the 3D label order (list positions per full fade). */
+const DEPTH_ORDER_STRENGTH = 12
+const TAU = Math.PI * 2
+const FLATTEN_LABEL = 'Flatten to 2D'
+const UNFLATTEN_LABEL = 'Back to 3D'
 
 /** 'tap': a first touch on a project dot; the card shows Open / Details, a second tap opens. */
 type HoverSource = 'pointer' | 'focus' | 'api' | 'tap'
@@ -105,6 +132,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   labelLayer.setAttribute('aria-hidden', 'true')
   const axisX = h('span', 'fig1__axis fig1__axis--x', 'UMAP-1 →')
   const axisY = h('span', 'fig1__axis fig1__axis--y', 'UMAP-2 →')
+  const axisZ = h('span', 'fig1__axis fig1__axis--z', 'UMAP-3')
+  axisZ.setAttribute('aria-hidden', 'true')
   axisX.setAttribute('aria-hidden', 'true')
   axisY.setAttribute('aria-hidden', 'true')
 
@@ -225,7 +254,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   nudgePlay.setAttribute('aria-label', 'Play Nearest Neighbour')
   nudge.append(h('span', 'fig1__nudge-text', 'think you can read embeddings?'), nudgePlay)
 
-  plot.append(canvasLayer, labelLayer, gameLine, card, searchRow, axisX, axisY, gameLayer)
+  plot.append(canvasLayer, labelLayer, gameLine, card, searchRow, axisX, axisY, axisZ, gameLayer)
   root.append(plot, nudge, status, list)
   el.replaceChildren(root)
 
@@ -238,6 +267,16 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const cur: Rotation = { yaw: 0, pitch: 0 }
   const target: Rotation = { yaw: 0, pitch: 0 }
   const shown: Rotation = { yaw: 0, pitch: 0 }
+  // 3D orbit: is3D is the mode the visitor asked for, depth (1 = 3D .. 0 = flat) what is on screen.
+  let is3D = true
+  let depth = 1
+  let anim: { from: Pose; to: Pose; elapsed: number } | null = null
+  const animPose: Pose = { yaw: 0, pitch: 0, depth: 0 }
+  /** Angular velocity of the orbit after a release (rad/s). */
+  const spin = { yaw: 0, pitch: 0 }
+  let lastMoveAt = 0
+  /** Was the figure 3D when the game started (so leaving the game can bring the depth back)? */
+  let restore3D = false
   let swayWeight = 0
   let swayT = 0
   let lastInteraction = -Infinity
@@ -267,6 +306,12 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const clusterScreen: ScreenPoint[] = clusterIds.map(() => ({ x: NaN, y: NaN, depth: Infinity }))
   const L = allocLabels(n + clusterIds.length)
   for (let k = 0; k < clusterIds.length; k++) L.mode[n + k] = MODE_CLUSTER
+  const baseR = new Float32Array(n)
+  const fadeAll = new Float32Array(L.n).fill(1)
+  const lastFade = new Float32Array(L.n).fill(NaN)
+  const placeOrder: number[] = []
+  const zRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
+  let reservedAll: Rect[] = [zRect]
   const lastX = new Float32Array(L.n).fill(NaN)
   const lastY = new Float32Array(L.n).fill(NaN)
   const lastVis = new Uint8Array(L.n).fill(2)
@@ -274,6 +319,13 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   // ---------- view ----------
   let view: FigureView = createView()
+  if (view.kind === 'webgl') {
+    cur.yaw = target.yaw = POSE_3D.yaw
+    cur.pitch = target.pitch = POSE_3D.pitch
+  } else {
+    is3D = false
+    depth = 0
+  }
 
   function createView(forceSvg = false): FigureView {
     if (!opts.forceFallback && !forceSvg) {
@@ -304,6 +356,12 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     view.dispose()
     canvasLayer.replaceChildren()
     view = createView(true)
+    is3D = false
+    depth = 0
+    anim = null
+    spin.yaw = spin.pitch = 0
+    cur.yaw = target.yaw = cur.pitch = target.pitch = 0
+    syncFlattenButton()
     view.resize(width, height)
     view.setStyles(styles)
     markDirty()
@@ -330,7 +388,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       L.forced[i] = hot || pick || i === hovered ? 1 : 0
       L.wide[i] = it.kind === 'project' ? 1 : 0
       // The pick's label keeps clear of its ring (and the italic overhang).
-      L.r[i] = styles.size[i] / 2 + (pick ? PICK_LABEL_EXTRA_PX : 0)
+      baseR[i] = styles.size[i] / 2 + (pick ? PICK_LABEL_EXTRA_PX : 0)
+      L.r[i] = baseR[i] * view.scale[i]
     })
     measureLabels()
     updateCard()
@@ -370,23 +429,38 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function placeLabels(): void {
+    const cues = depth > 0.01
     for (let i = 0; i < n; i++) {
       const p = screen[i]
-      const ok = p.depth >= -1 && p.depth <= 1 && i !== lookHidden
+      const f = cues ? view.fade[i] : 1
+      // Far labels drop out while 3D (forced ones - hot, hovered, picked - always stay).
+      const ok = p.depth >= -1 && p.depth <= 1 && i !== lookHidden && (!cues || L.forced[i] === 1 || f >= LABEL_MIN_FADE)
       L.x[i] = ok ? p.x : NaN
       L.y[i] = ok ? p.y : NaN
+      L.r[i] = baseR[i] * (cues ? view.scale[i] : 1)
+      fadeAll[i] = L.forced[i] ? 1 : f
     }
     placeGameLine()
     for (let k = 0; k < clusterIds.length; k++) {
       const p = clusterScreen[k]
-      const ok = p.depth >= -1 && p.depth <= 1
+      const f = cues ? view.clusterFade[k] : 1
+      const ok = p.depth >= -1 && p.depth <= 1 && (!cues || f >= LABEL_MIN_FADE)
       L.x[n + k] = ok ? p.x : NaN
       L.y[n + k] = ok ? p.y : NaN
+      fadeAll[n + k] = f
     }
-    layoutLabels(L, order, width, height, reserved, avoidSeg)
+    placeAxisZ()
+    // Nearer labels first, so far ones give way when they collide.
+    const o = cues ? depthOrder(order, fadeAll, L.forced, DEPTH_ORDER_STRENGTH * depth, placeOrder) : order
+    layoutLabels(L, o, width, height, reservedAll, avoidSeg)
     for (let i = 0; i < L.n; i++) {
       const vis = L.visible[i]
       const elx = labelEls[i]
+      const fd = fadeAll[i]
+      if (vis && Math.abs(fd - lastFade[i]) > 0.02) {
+        elx.style.setProperty('--fade', fd.toFixed(2))
+        lastFade[i] = fd
+      }
       if (vis !== lastVis[i]) {
         elx.style.visibility = vis ? 'visible' : 'hidden'
         lastVis[i] = vis
@@ -411,6 +485,25 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       if (y + ch > height) y = p.y - off - ch
       card.style.transform = `translate(${Math.max(0, x).toFixed(1)}px, ${Math.max(0, y).toFixed(1)}px)`
     }
+  }
+
+  /** "UMAP-3" rides the box edge that runs along z; hidden when flat. It also reserves its box from the labels. */
+  function placeAxisZ(): void {
+    const p = view.zAxis
+    const show = depth > 0.05 && p.x === p.x
+    axisZ.style.opacity = show ? String(Math.min(1, depth).toFixed(2)) : '0'
+    if (!show) {
+      zRect.x = zRect.y = -1000
+      zRect.w = zRect.h = 0
+      return
+    }
+    const w = axisZ.offsetWidth
+    const hh = axisZ.offsetHeight
+    zRect.w = w
+    zRect.h = hh
+    zRect.x = Math.min(Math.max(0, p.x + 8), Math.max(0, width - w - 2))
+    zRect.y = Math.min(Math.max(0, p.y + 2), Math.max(0, height - hh - 2))
+    axisZ.style.transform = `translate(${zRect.x.toFixed(1)}px, ${zRect.y.toFixed(1)}px)`
   }
 
   /**
@@ -458,23 +551,59 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000))
     lastNow = now
     const interacting = drag !== null || (hovered >= 0 && hoverSource === 'pointer')
-    const idle = !look && !reduced && view.kind === 'webgl' && !interacting && now - lastInteraction > IDLE_AFTER_MS
+    const spinning = spin.yaw !== 0 || spin.pitch !== 0
+    const idle = !look && !reduced && view.kind === 'webgl' && !interacting && !anim && !spinning && now - lastInteraction > IDLE_AFTER_MS
     if (reduced) {
       cur.yaw = target.yaw
       cur.pitch = target.pitch
       swayWeight = 0
+    } else if (anim) {
+      // Flatten / unflatten: yaw, pitch and depth are driven together on one eased clock.
+      anim.elapsed += dt
+      flattenPose(anim.from, anim.to, anim.elapsed, FLATTEN_S, animPose)
+      cur.yaw = target.yaw = animPose.yaw
+      cur.pitch = target.pitch = animPose.pitch
+      depth = animPose.depth
+      swayWeight = damp(swayWeight, 0, SWAY_LAMBDA, dt)
+      if (anim.elapsed >= FLATTEN_S) finishAnim()
     } else {
+      if (spinning && !drag) {
+        // Inertia after a release: the target keeps turning and the damping smooths it.
+        const y = inertiaStep(target.yaw, spin.yaw, dt)
+        target.yaw = y.angle
+        spin.yaw = y.vel
+        const p = inertiaStep(target.pitch, spin.pitch, dt)
+        target.pitch = p.angle
+        spin.pitch = p.vel
+        if (Math.abs(target.pitch) >= MAX_PITCH_3D) {
+          target.pitch = Math.sign(target.pitch) * MAX_PITCH_3D
+          spin.pitch = 0
+        }
+        touch()
+      }
       cur.yaw = damp(cur.yaw, target.yaw, ROTATE_LAMBDA, dt)
       cur.pitch = damp(cur.pitch, target.pitch, ROTATE_LAMBDA, dt)
       swayWeight = damp(swayWeight, idle ? 1 : 0, SWAY_LAMBDA, dt)
       if (swayWeight > 1e-3) swayT += dt
     }
+    if (!drag && Math.abs(cur.yaw) > TAU) {
+      // Keep yaw bounded after many spins (the picture is identical).
+      const k = Math.round(cur.yaw / TAU) * TAU
+      cur.yaw -= k
+      target.yaw -= k
+      if (anim) {
+        anim.from.yaw -= k
+        anim.to.yaw -= k
+      }
+    }
+    view.setDepth(depth)
     shown.yaw = cur.yaw + swayYaw(swayT, swayWeight)
     shown.pitch = cur.pitch
     view.frame(shown, screen, clusterScreen)
     placeLabels()
     dirty = false
-    const moving = Math.abs(cur.yaw - target.yaw) > 1e-4 || Math.abs(cur.pitch - target.pitch) > 1e-4
+    const moving =
+      Math.abs(cur.yaw - target.yaw) > 1e-4 || Math.abs(cur.pitch - target.pitch) > 1e-4 || anim !== null || spin.yaw !== 0 || spin.pitch !== 0
     const swaying = idle || swayWeight > 1e-3
     if ((moving || swaying || dirty) && view.kind === 'webgl') wake()
     else if (!reduced && view.kind === 'webgl' && !interacting) {
@@ -489,6 +618,69 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     lastInteraction = performance.now()
   }
 
+  // ---------- 3D / flat ----------
+  const homePose = (): Rotation => (is3D ? { yaw: POSE_3D.yaw, pitch: POSE_3D.pitch } : { yaw: 0, pitch: 0 })
+
+  function finishAnim(): void {
+    if (!anim) return
+    cur.yaw = target.yaw = anim.to.yaw
+    cur.pitch = target.pitch = anim.to.pitch
+    depth = anim.to.depth
+    anim = null
+    // A flattened map is limited to ±35°: drop the whole turns the flatten animation unwound.
+    const turns = nearestTurn(cur.yaw)
+    cur.yaw -= turns
+    target.yaw -= turns
+  }
+
+  function syncFlattenButton(): void {
+    const b = opts.flattenButton
+    if (!b) return
+    b.hidden = view.kind !== 'webgl'
+    b.textContent = is3D ? FLATTEN_LABEL : UNFLATTEN_LABEL
+    b.disabled = game !== null || gameLoading
+  }
+
+  /** Switch between the 3D orbit (true) and the flattened 2D map (false): eased over ~0.8s, snapped for reduced motion. */
+  function setMode(next3D: boolean, announce = true): void {
+    if (view.kind !== 'webgl' || next3D === is3D) return
+    is3D = next3D
+    spin.yaw = spin.pitch = 0
+    const from: Pose = { yaw: cur.yaw, pitch: cur.pitch, depth }
+    const to: Pose = next3D
+      ? { yaw: POSE_3D.yaw, pitch: POSE_3D.pitch, depth: 1 }
+      : { yaw: nearestTurn(cur.yaw), pitch: 0, depth: 0 }
+    anim = { from, to, elapsed: 0 }
+    if (reduced) finishAnim()
+    touch()
+    syncFlattenButton()
+    if (announce) status.textContent = next3D ? 'Back to the 3D view. Drag to orbit.' : 'Flattened to the 2D map.'
+    markDirty()
+  }
+
+  /** Back to the home pose of the current mode (front view when flat). */
+  function resetView(): void {
+    const home = homePose()
+    spin.yaw = spin.pitch = 0
+    if (anim) {
+      anim.to.yaw = home.yaw
+      anim.to.pitch = home.pitch
+      return
+    }
+    // The shortest way round, not a long unwind of the spins so far.
+    target.yaw = home.yaw + nearestTurn(target.yaw)
+    target.pitch = home.pitch
+    if (reduced) {
+      cur.yaw = target.yaw
+      cur.pitch = target.pitch
+    }
+  }
+
+  function onFlattenClick(): void {
+    if (game || gameLoading) return
+    setMode(!is3D)
+  }
+
   // ---------- hover / select ----------
   function setHover(i: number, source: HoverSource): void {
     if (i === hovered && source === hoverSource) return
@@ -501,8 +693,15 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function frameTo(i: number): void {
     if (view.kind !== 'webgl') return
-    rotationToward(view.local(i), target)
+    spin.yaw = spin.pitch = 0
+    if (is3D) orbitToward(view.local(i), anim ? anim.to.yaw : target.yaw, anim ? animPose : target)
+    else rotationToward(view.local(i), anim ? animPose : target)
+    if (anim) {
+      anim.to.yaw = animPose.yaw
+      anim.to.pitch = animPose.pitch
+    }
     if (reduced) {
+      finishAnim()
       cur.yaw = target.yaw
       cur.pitch = target.pitch
     }
@@ -590,8 +789,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
         e.preventDefault()
         input.value = ''
         runSearch('')
-        target.yaw = 0
-        target.pitch = 0
+        resetView()
         markDirty()
       } else {
         input.blur()
@@ -619,6 +817,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   let drag: { id: number; x: number; y: number; start: Rotation; moved: boolean } | null = null
+  /** Free orbit (unlimited yaw, ±60° pitch) while 3D and settled; the flattened map keeps the old ±35° / ±20°. */
+  const freeOrbit = () => is3D && !anim
 
   function localPoint(e: PointerEvent): { x: number; y: number } {
     const r = plot.getBoundingClientRect()
@@ -631,7 +831,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function onPointerDown(e: PointerEvent): void {
     if (e.button !== 0 || searchRow.contains(e.target as Node) || card.contains(e.target as Node)) return
+    spin.yaw = spin.pitch = 0 // grabbing the cloud stops it
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: { yaw: target.yaw, pitch: target.pitch }, moved: false }
+    lastMoveAt = e.timeStamp
     touch()
   }
 
@@ -646,7 +848,17 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
         if (hoverSource === 'pointer') setHover(-1, 'pointer')
       }
       if (drag.moved) {
-        dragRotation(drag.start, dx, dy, target)
+        if (freeOrbit()) {
+          const py = target.yaw
+          const pp = target.pitch
+          orbitDrag(drag.start, dx, dy, DRAG_RAD_PER_PX, target)
+          const dtS = (e.timeStamp - lastMoveAt) / 1000
+          spin.yaw = trackVelocity(spin.yaw, target.yaw - py, dtS)
+          spin.pitch = trackVelocity(spin.pitch, target.pitch - pp, dtS)
+          lastMoveAt = e.timeStamp
+        } else {
+          dragRotation(drag.start, dx, dy, target)
+        }
         touch()
         markDirty()
         return
@@ -674,6 +886,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (!drag || e.pointerId !== drag.id) return
     const wasDrag = drag.moved
     drag = null
+    const since = e.timeStamp - lastMoveAt
+    spin.yaw = freeOrbit() && wasDrag ? releaseVelocity(spin.yaw, since, reduced) : 0
+    spin.pitch = freeOrbit() && wasDrag ? releaseVelocity(spin.pitch, since, reduced) : 0
+    if (spin.yaw !== 0 || spin.pitch !== 0) markDirty()
     root.classList.remove('is-dragging')
     if (plot.hasPointerCapture?.(e.pointerId)) plot.releasePointerCapture(e.pointerId)
     touch()
@@ -707,6 +923,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function onPointerCancel(): void {
     drag = null
+    spin.yaw = spin.pitch = 0
     root.classList.remove('is-dragging')
   }
 
@@ -802,6 +1019,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     const result = look ? gameLayer.querySelector('.nn-result:not([hidden])') : null
     if (result) boxes.push(...(result.classList.contains('nn-result--end') ? [result] : Array.from(result.children)))
     reserved = boxes.map(rel)
+    reservedAll = [...reserved, zRect]
     markDirty()
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
@@ -837,6 +1055,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   list.addEventListener('focusout', onListBlur)
   list.addEventListener('click', onListClick)
   nudgePlay.addEventListener('click', onNudgeClick)
+  opts.flattenButton?.addEventListener('click', onFlattenClick)
+  syncFlattenButton()
   const fontsReady = document.fonts?.ready
   fontsReady?.then(() => {
     if (!disposed) {
@@ -894,6 +1114,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     markNudgeSeen()
     endNudge()
     status.textContent = 'Loading Nearest Neighbour…'
+    syncFlattenButton()
     let mod: typeof import('../games/nn/game')
     try {
       mod = await import('../games/nn/game')
@@ -903,10 +1124,14 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       return
     }
     gameLoading = false
+    syncFlattenButton()
     if (disposed || game) return
     panel.close()
     armed = -1
     cancelGrace()
+    // The game plays on the flat 2D map (clean guesses, no hidden or foreshortened dots); leaving restores the depth.
+    restore3D = is3D
+    if (is3D) setMode(false, false)
     input.value = ''
     runSearch('')
     hovered = -1
@@ -924,6 +1149,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       exit: exitGame,
       seed: Math.floor(Math.random() * 2 ** 32),
     })
+    syncFlattenButton()
     game.focus()
   }
 
@@ -941,8 +1167,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     input.value = ''
     hovered = -1
     runSearch('')
-    target.yaw = 0
-    target.pitch = 0
+    resetView()
+    if (restore3D) setMode(true, false)
+    restore3D = false
+    syncFlattenButton()
     measure()
     status.textContent = 'Left Nearest Neighbour.'
     if (hadFocus) input.focus({ preventScroll: true })
@@ -969,6 +1197,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       input.select()
     },
     startGame,
+    setFlat(flat: boolean): boolean {
+      if (!game && !gameLoading) setMode(!flat)
+      return !is3D
+    },
     dispose(): void {
       if (disposed) return
       disposed = true
@@ -980,6 +1212,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       window.clearTimeout(idleTimer)
       window.clearInterval(nudgeTimer)
       nudgePlay.removeEventListener('click', onNudgeClick)
+      opts.flattenButton?.removeEventListener('click', onFlattenClick)
       ro?.disconnect()
       io?.disconnect()
       input.removeEventListener('input', onInput)

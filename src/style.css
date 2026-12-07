@@ -1082,3 +1082,10 @@ a:hover {
     scroll-behavior: auto !important;
   }
 }
+.play-nn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.play-nn:disabled:hover {
+  background: transparent;
+}

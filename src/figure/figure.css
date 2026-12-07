@@ -72,6 +72,12 @@
   will-change: transform;
 }
 
+.fig1__label,
+.fig1__cluster {
+  /* Depth cue: --fade (set per frame by the figure) is 1 up close and lower for far labels. */
+  opacity: var(--fade, 1);
+}
+
 .fig1__label {
   font-family: var(--fig-serif);
   font-style: italic;
@@ -92,7 +98,7 @@
 }
 
 .fig1__label.is-dim {
-  opacity: 0.25;
+  opacity: calc(0.25 * var(--fade, 1));
 }
 
 /* The single infrared element: the best search match (its dot is drawn by the view). */
@@ -114,7 +120,7 @@
 }
 
 .fig1.is-searching .fig1__cluster {
-  opacity: 0.5;
+  opacity: calc(0.5 * var(--fade, 1));
 }
 
 /* Axes */
@@ -130,6 +136,15 @@
 .fig1__axis--x {
   left: 50%;
   bottom: -30px;
+}
+
+/* The third axis rides the box edge along z; the figure moves and fades it every frame. */
+.fig1__axis--z {
+  left: 0;
+  top: 0;
+  opacity: 0;
+  color: var(--fig-muted);
+  will-change: transform, opacity;
 }
 
 .fig1__axis--y {
