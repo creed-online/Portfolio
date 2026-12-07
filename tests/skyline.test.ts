@@ -187,4 +187,23 @@ describe('skyline: page markup', () => {
     expect(indexHtml).not.toMatch(/<figcaption[^>]*>\s*<button/)
     expect(indexHtml).toContain('data-contrib-3d')
   })
+
+  it('page markup stays balanced: every <div> and <figure> is closed', () => {
+    for (const tag of ['div', 'figure', 'figcaption', 'section']) {
+      const open = indexHtml.match(new RegExp(`<${tag}[\\s>]`, 'g'))?.length ?? 0
+      const close = indexHtml.match(new RegExp(`</${tag}>`, 'g'))?.length ?? 0
+      expect(close, tag).toBe(open)
+    }
+  })
+
+  it('each figcaption is the last child of its figure (valid HTML), the toggle sits before it', () => {
+    const figures = indexHtml.match(/<figure[\s\S]*?<\/figure>/g) ?? []
+    expect(figures.length).toBeGreaterThan(0)
+    for (const f of figures) {
+      if (!f.includes('<figcaption')) continue
+      expect(f.replace(/\s+/g, ' '), f.slice(0, 60)).toMatch(/<\/figcaption> <\/figure>$/)
+    }
+    const contrib = figures.find((f) => f.includes('data-contrib-toggle')) ?? ''
+    expect(contrib.indexOf('data-contrib-toggle')).toBeLessThan(contrib.indexOf('<figcaption'))
+  })
 })
