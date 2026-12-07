@@ -556,6 +556,8 @@ a:hover {
 }
 .work__row:focus-visible {
   background: var(--row-hover);
+  /* Inside the row, on row-hover: ink keeps the ring above 3:1 (infrared would be 2.8:1). */
+  outline-color: var(--ink);
   outline-offset: -2px;
 }
 .work__n,
@@ -910,6 +912,10 @@ a:hover {
     scrollbar-width: none;
     mask-image: linear-gradient(90deg, #000 85%, transparent);
   }
+  /* The scroller clips: keep the focus ring inside each link. */
+  .masthead__nav a:focus-visible {
+    outline-offset: -2px;
+  }
   .masthead__nav ul::-webkit-scrollbar {
     display: none;
   }
@@ -1051,6 +1057,15 @@ a:hover {
 .toast.is-shown {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+@media print {
+  .has-reveal .reveal,
+  .has-reveal .work__list .work__item {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -36,3 +36,15 @@ describe('small touches CSS', () => {
     expect(toast).toContain('position: fixed')
   })
 })
+
+describe('review fixes', () => {
+  it('the work-row focus ring stays ink (infrared on row-hover is under 3:1)', () => {
+    expect(css).toMatch(/\.work__row:focus-visible \{[^}]*outline-color: var\(--ink\)/)
+  })
+  it('mobile nav focus ring sits inside the clipping scroller', () => {
+    expect(css).toMatch(/\.masthead__nav a:focus-visible \{[^}]*outline-offset: -2px/)
+  })
+  it('print shows every revealed section', () => {
+    expect(css).toMatch(/@media print \{[^@]*\.has-reveal \.reveal[^}]*opacity: 1/)
+  })
+})
