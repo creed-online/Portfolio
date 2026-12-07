@@ -739,6 +739,32 @@ a:hover {
   text-transform: uppercase;
   fill: var(--muted-2);
 }
+.contrib__3d {
+  position: relative;
+  min-height: 120px;
+}
+.contrib__3d[hidden],
+.contrib__graph[hidden],
+.contrib__toggle[hidden] {
+  display: none;
+}
+.contrib__canvas {
+  display: block;
+  max-width: 100%;
+  cursor: grab;
+  touch-action: pan-y; /* vertical swipes still scroll the page; horizontal drags rotate */
+}
+.contrib__canvas:active {
+  cursor: grabbing;
+}
+.contrib__toggle {
+  min-height: 28px;
+  padding: 4px 8px;
+}
+.contrib__toggle[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
 .contrib__error {
   margin: 0;
   font-size: 15px;
