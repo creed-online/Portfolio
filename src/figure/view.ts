@@ -1,4 +1,5 @@
 import type { ScreenPoint } from '../latent/pick'
+import type { EdgeAnchor } from './orbit'
 import type { Rotation } from './rotation'
 import type { PointStyles } from './styles'
 
@@ -24,6 +25,8 @@ export interface FigureView {
   readonly scale: Float32Array
   /** Set by frame(): where the "UMAP-3" axis label goes (CSS px in the plot), or NaN. */
   readonly zAxis: { x: number; y: number }
+  /** Set by frame(): the UMAP-1 and UMAP-2 box edges on screen (NaN when not on screen). */
+  readonly edges: { x: EdgeAnchor; y: EdgeAnchor }
   /** Group-local position of item i (scaled), for framing. Not used by the SVG view. */
   local(i: number): readonly number[]
   dispose(): void

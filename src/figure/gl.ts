@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { EmbeddedProject } from '../data/projects'
 import { projectToScreen, type ScreenPoint } from '../latent/pick'
-import { depthFade, depthNorm, FAR_ALPHA, FAR_SCALE } from './orbit'
+import { depthFade, depthNorm, FAR_ALPHA, FAR_SCALE, type EdgeAnchor } from './orbit'
 import { fitDistanceFactor, MARGINS, worldFit, type WorldFit } from './fit'
 import type { Rotation } from './rotation'
 import { HOT_RING_PX, INFRARED, INK, PAPER, RING_WIDTH_PX, type PointStyles } from './styles'
@@ -10,6 +10,7 @@ import type { FigureView } from './view'
 export const FOV_DEG = 25
 /** Depth of the cloud relative to the in-plane scale: less than 1 keeps perspective gentle and the dolly small. */
 const DEPTH_SPAN = 0.7
+const inView = (p: ScreenPoint) => p.depth >= -1 && p.depth <= 1
 const BOX_OPACITY = 0.16
 const AXES_OPACITY = 0.4
 /** Corner pairs (index = ix + 2 iy + 4 iz): the 12 edges of the box, then the 3 axes from corner 0. */
@@ -129,12 +130,18 @@ export class GLView implements FigureView {
   /** Box corners (group-local), x fastest: index = ix + 2 iy + 4 iz. */
   private readonly corners: number[][] = Array.from({ length: 8 }, () => [0, 0, 0])
   private readonly zEnd = [0, 0, 0]
+  private readonly boxMid = [0, 0, 0]
+  private readonly fx = { scale: 1, alpha: 1 }
   private depthAmount = 1
   private readonly zScreen: ScreenPoint = { x: 0, y: 0, depth: 0 }
   readonly fade: Float32Array
   readonly clusterFade: Float32Array
   readonly scale: Float32Array
   readonly zAxis = { x: NaN, y: NaN }
+  readonly edges = { x: { x: NaN, y: NaN, dx: NaN, dy: NaN, ox: NaN, oy: NaN }, y: { x: NaN, y: NaN, dx: NaN, dy: NaN, ox: NaN, oy: NaN } }
+  private readonly sA: ScreenPoint = { x: 0, y: 0, depth: 0 }
+  private readonly sB: ScreenPoint = { x: 0, y: 0, depth: 0 }
+  private readonly sC: ScreenPoint = { x: 0, y: 0, depth: 0 }
   private fit: WorldFit = { sx: 1, sy: 1, sz: 1, ox: 0, oy: 0 }
   private readonly items: readonly EmbeddedProject[]
   private readonly clusterAnchors: readonly (readonly number[])[]
@@ -257,6 +264,7 @@ export class GLView implements FigureView {
       lo[a] -= pad
       hi[a] += pad
     }
+    for (let a = 0; a < 3; a++) this.boxMid[a] = (lo[a] + hi[a]) / 2
     for (let c = 0; c < 8; c++) {
       const k = this.corners[c]
       k[0] = c & 1 ? hi[0] : lo[0]
@@ -279,6 +287,19 @@ export class GLView implements FigureView {
     this.zEnd[0] = a[0]
     this.zEnd[1] = a[1]
     this.zEnd[2] = (a[2] + b[2]) / 2
+  }
+
+  /** Project a box edge (a to b, towards +axis): midpoint, direction and the way out from the box centre. */
+  private edge(a: number[], b: number[], e: ArrayLike<number>, out: EdgeAnchor): void {
+    projectToScreen(a, e, this.width, this.height, this.sA)
+    projectToScreen(b, e, this.width, this.height, this.sB)
+    const ok = inView(this.sA) && inView(this.sB) && inView(this.sC)
+    out.x = ok ? (this.sA.x + this.sB.x) / 2 : NaN
+    out.y = (this.sA.y + this.sB.y) / 2
+    out.dx = this.sB.x - this.sA.x
+    out.dy = this.sB.y - this.sA.y
+    out.ox = out.x - this.sC.x
+    out.oy = out.y - this.sC.y
   }
 
   setDepth(amount: number): void {
@@ -317,14 +338,21 @@ export class GLView implements FigureView {
       this.world[i * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
       this.world[i * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
     }
+    // The box corners always count towards the fit, pulled in to the box centre as the view flattens,
+    // so the zoom changes smoothly with depth (no jump at either end of a flatten).
+    const k = this.depthAmount
+    const mid = this.boxMid
     for (let c = 0; c < 8; c++) {
       const l = this.corners[c]
       const o = (this.locals.length + c) * 3
-      this.world[o] = m[0] * l[0] + m[4] * l[1] + m[8] * l[2] + m[12]
-      this.world[o + 1] = m[1] * l[0] + m[5] * l[1] + m[9] * l[2] + m[13]
-      this.world[o + 2] = m[2] * l[0] + m[6] * l[1] + m[10] * l[2] + m[14]
+      const x = mid[0] + (l[0] - mid[0]) * k
+      const y = mid[1] + (l[1] - mid[1]) * k
+      const z = mid[2] + (l[2] - mid[2]) * k
+      this.world[o] = m[0] * x + m[4] * y + m[8] * z + m[12]
+      this.world[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
+      this.world[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
     }
-    this.camera.position.z = DISTANCE * fitDistanceFactor(this.world, this.locals.length + (this.depthAmount > 0.01 ? 8 : 0), this.fit, DISTANCE)
+    this.camera.position.z = DISTANCE * fitDistanceFactor(this.world, this.locals.length + 8, this.fit, DISTANCE)
     this.camera.updateMatrixWorld()
     this.mvp.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).multiply(this.group.matrixWorld)
     const e = this.mvp.elements
@@ -339,10 +367,14 @@ export class GLView implements FigureView {
     }
     this.material.uniforms.uNear.value = near
     this.material.uniforms.uFar.value = far
+    const fill = this.attrs.fill.array as Float32Array
+    const fx = this.fx
     for (let i = 0; i < this.locals.length; i++) {
-      const f = depthFade(depthNorm(camZ - this.world[i * 3 + 2], near, far), this.depthAmount)
-      this.fade[i] = this.hot[i] > 0.5 ? 1 : f.alpha
-      this.scale[i] = this.hot[i] > 0.5 ? 1 : f.scale
+      depthFade(depthNorm(camZ - this.world[i * 3 + 2], near, far), this.depthAmount, fx)
+      // Same exemption as the shader: the hot match and the hovered dot (fill 2) keep full size.
+      const exempt = this.hot[i] > 0.5 || fill[i] > 1.5
+      this.fade[i] = exempt ? 1 : fx.alpha
+      this.scale[i] = exempt ? 1 : fx.scale
       projectToScreen(this.locals[i], e, this.width, this.height, items[i])
       // The hot match always draws last (on top).
       this.depth[i] = this.hot[i] > 0.5 ? -Infinity : items[i].depth
@@ -351,11 +383,14 @@ export class GLView implements FigureView {
       projectToScreen(this.clusterLocals[k], e, this.width, this.height, clusters[k])
       const l = this.clusterLocals[k]
       const wz = m[2] * l[0] + m[6] * l[1] + m[10] * l[2] + m[14]
-      this.clusterFade[k] = depthFade(depthNorm(camZ - wz, near, far), this.depthAmount).alpha
+      this.clusterFade[k] = depthFade(depthNorm(camZ - wz, near, far), this.depthAmount, fx).alpha
     }
     projectToScreen(this.zEnd, e, this.width, this.height, this.zScreen)
     this.zAxis.x = this.zScreen.depth >= -1 && this.zScreen.depth <= 1 ? this.zScreen.x : NaN
     this.zAxis.y = this.zScreen.y
+    projectToScreen(this.boxMid, e, this.width, this.height, this.sC)
+    this.edge(this.corners[0], this.corners[1], e, this.edges.x)
+    this.edge(this.corners[0], this.corners[2], e, this.edges.y)
     // Back-to-front insertion sort of the draw order (tiny n, no allocation).
     const idx = this.index
     const dep = this.depth
@@ -375,6 +410,10 @@ export class GLView implements FigureView {
   dispose(): void {
     this.geometry.dispose()
     this.material.dispose()
+    this.boxGeometry.dispose()
+    this.axesGeometry.dispose()
+    this.boxMaterial.dispose()
+    this.axesMaterial.dispose()
     this.renderer.dispose()
   }
 }

@@ -4,12 +4,15 @@ import {
   depthFade,
   depthNorm,
   depthOrder,
+  edgeLabelPose,
   easeInOutCubic,
   FAR_ALPHA,
   FAR_SCALE,
   flattenPose,
   FLATTEN_S,
   inertiaStep,
+  labelDepthVisible,
+  LABEL_MIN_FADE,
   INERTIA_STALE_MS,
   MAX_PITCH_3D,
   MAX_SPIN,
@@ -180,5 +183,45 @@ describe('depth cues', () => {
     expect(out[0]).toBe(0)
     depthOrder(order, [1, 1, 1, 1], [0, 0, 0, 0], 4, out)
     expect(out).toEqual(order)
+  })
+})
+
+describe('depth cue parity and label visibility', () => {
+  it('never depth-hides a forced label, and hides faint ones only while cues are on', () => {
+    expect(labelDepthVisible(0, true, true)).toBe(true)
+    expect(labelDepthVisible(FAR_ALPHA, false, true)).toBe(false)
+    expect(labelDepthVisible(LABEL_MIN_FADE, false, true)).toBe(true)
+    expect(labelDepthVisible(0, false, false)).toBe(true)
+  })
+
+  it('draws no allocation-free surprises: depthFade and inertiaStep fill a given out object', () => {
+    const o = { scale: 0, alpha: 0 }
+    expect(depthFade(1, 1, o)).toBe(o)
+    const s = { angle: 0, vel: 0 }
+    expect(inertiaStep(0, 2, 0.016, s)).toBe(s)
+    expect(s.vel).toBeLessThan(2)
+  })
+})
+
+describe('edge labels', () => {
+  const pose = { x: 0, y: 0, deg: 0, flipped: false }
+  it('rides the edge, outside the box, and reads upright', () => {
+    expect(edgeLabelPose({ x: 100, y: 200, dx: 50, dy: 0, ox: 0, oy: 3 }, 10, pose)).toBe(true)
+    expect(pose).toMatchObject({ x: 100, y: 210, flipped: false })
+    expect(pose.deg).toBeCloseTo(0)
+  })
+  it('keeps a vertical front-view edge reading bottom to top (UMAP-2 →)', () => {
+    edgeLabelPose({ x: 0, y: 0, dx: 0, dy: -80, ox: -1, oy: 0 }, 10, pose)
+    expect(pose.deg).toBeCloseTo(-90)
+    expect(pose.flipped).toBe(false)
+  })
+  it('flips the arrow instead of running upside down once spun', () => {
+    edgeLabelPose({ x: 0, y: 0, dx: -50, dy: 4, ox: 0, oy: 1 }, 10, pose)
+    expect(pose.flipped).toBe(true)
+    expect(Math.abs(pose.deg)).toBeLessThan(90)
+  })
+  it('hides when off screen or seen end-on', () => {
+    expect(edgeLabelPose({ x: NaN, y: 0, dx: 5, dy: 5, ox: 0, oy: 1 }, 10, pose)).toBe(false)
+    expect(edgeLabelPose({ x: 5, y: 5, dx: 0.2, dy: 0.1, ox: 0, oy: 1 }, 10, pose)).toBe(false)
   })
 })

@@ -52,12 +52,18 @@ export function releaseVelocity(vel: number, msSinceLastMove: number, reduced: b
 }
 
 /** One inertia step: new angle and new velocity (exponential damping, frame-rate independent). */
-export function inertiaStep(angle: number, vel: number, dt: number): { angle: number; vel: number } {
-  if (!(dt > 0) || vel === 0) return { angle, vel }
+export function inertiaStep(angle: number, vel: number, dt: number, out: { angle: number; vel: number } = { angle: 0, vel: 0 }): { angle: number; vel: number } {
+  if (!(dt > 0) || vel === 0) {
+    out.angle = angle
+    out.vel = vel
+    return out
+  }
   const v = vel * Math.exp(-INERTIA_DECAY * dt)
   // Integral of v0 * exp(-k t) over dt, so the distance doesn't depend on the frame rate.
   const a = angle + (vel - v) / INERTIA_DECAY
-  return { angle: a, vel: Math.abs(v) < INERTIA_STOP ? 0 : v }
+  out.angle = a
+  out.vel = Math.abs(v) < INERTIA_STOP ? 0 : v
+  return out
 }
 
 /**
@@ -112,9 +118,11 @@ export function depthNorm(dist: number, near: number, far: number): number {
 }
 
 /** Size scale and opacity factor for depth `t` (0..1); `amount` (0..1) is how 3D the view is. */
-export function depthFade(t: number, amount: number): { scale: number; alpha: number } {
+export function depthFade(t: number, amount: number, out: { scale: number; alpha: number } = { scale: 1, alpha: 1 }): { scale: number; alpha: number } {
   const k = clamp(t, 0, 1) * clamp(amount, 0, 1)
-  return { scale: 1 - (1 - FAR_SCALE) * k, alpha: 1 - (1 - FAR_ALPHA) * k }
+  out.scale = 1 - (1 - FAR_SCALE) * k
+  out.alpha = 1 - (1 - FAR_ALPHA) * k
+  return out
 }
 
 /**
@@ -153,3 +161,49 @@ export function depthOrder(
 }
 
 let keys = new Float64Array(64)
+
+/** Where one box edge sits on screen: its midpoint, its direction (towards +axis) and the way out from the box. */
+export interface EdgeAnchor {
+  x: number
+  y: number
+  dx: number
+  dy: number
+  ox: number
+  oy: number
+}
+
+export interface EdgePose {
+  x: number
+  y: number
+  /** Rotation in degrees, kept upright: text never runs upside down. */
+  deg: number
+  /** The edge points against the reading direction, so the arrow should read "←". */
+  flipped: boolean
+}
+
+/**
+ * Position and rotation for an axis label riding a box edge: `offsetPx` outside the edge's
+ * midpoint, turned to run along it. Returns false (and leaves `out`) when the edge is not on screen.
+ */
+export function edgeLabelPose(a: EdgeAnchor, offsetPx: number, out: EdgePose): boolean {
+  if (!(Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.dx) && Number.isFinite(a.dy))) return false
+  const len = Math.hypot(a.dx, a.dy)
+  if (len < 1) return false // seen end-on: no direction to follow
+  let deg = (Math.atan2(a.dy, a.dx) * 180) / Math.PI
+  // Bias so an exactly vertical edge (front view) reads bottom to top.
+  const flipped = deg >= 88 || deg < -92
+  if (flipped) deg += deg >= 88 ? -180 : 180
+  const olen = Math.hypot(a.ox, a.oy)
+  const ox = olen > 1e-6 ? a.ox / olen : 0
+  const oy = olen > 1e-6 ? a.oy / olen : 1
+  out.x = a.x + ox * offsetPx
+  out.y = a.y + oy * offsetPx
+  out.deg = deg
+  out.flipped = flipped
+  return true
+}
+
+/** Whether a label survives the depth cue: forced labels (hot, hovered, picked) always do; others need enough fade. */
+export function labelDepthVisible(fade: number, forced: boolean, cues: boolean): boolean {
+  return !cues || forced || fade >= LABEL_MIN_FADE
+}

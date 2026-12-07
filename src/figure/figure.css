@@ -147,6 +147,15 @@
   will-change: transform, opacity;
 }
 
+/* UMAP-1 / UMAP-2 on the box edges while 3D; positioned and rotated by the figure. */
+.fig1__axis--edge {
+  left: 0;
+  top: 0;
+  opacity: 0;
+  color: var(--fig-muted-2);
+  will-change: transform, opacity;
+}
+
 .fig1__axis--y {
   left: -34px;
   top: 46%;

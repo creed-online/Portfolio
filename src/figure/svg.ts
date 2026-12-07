@@ -23,6 +23,7 @@ export class SVGView implements FigureView {
   readonly clusterFade: Float32Array
   readonly scale: Float32Array
   readonly zAxis = { x: NaN, y: NaN }
+  readonly edges = { x: { x: NaN, y: NaN, dx: NaN, dy: NaN, ox: NaN, oy: NaN }, y: { x: NaN, y: NaN, dx: NaN, dy: NaN, ox: NaN, oy: NaN } }
   private width = 1
   private height = 1
 

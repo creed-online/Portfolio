@@ -32,3 +32,58 @@ describe('Fig. 1 3D wiring', () => {
     expect(src).toContain('Back to 3D')
   })
 })
+
+describe('shader / JS depth-cue parity', () => {
+  const gl = read('src/figure/gl.ts')
+  const orbit = read('src/figure/orbit.ts')
+  const num = (name) => Number(orbit.match(new RegExp(`export const ${name} = ([0-9.]+)`))[1])
+
+  it('the shader is built from the same constants depthFade uses', () => {
+    expect(gl).toContain('FAR_SCALE.toFixed(3)')
+    expect(gl).toContain('FAR_ALPHA.toFixed(3)')
+    expect(gl).toMatch(/import \{[^}]*FAR_ALPHA[^}]*FAR_SCALE[^}]*\} from '\.\/orbit'/)
+    // 3-decimal GLSL literals keep the constants exact.
+    expect(num('FAR_SCALE')).toBe(Number(num('FAR_SCALE').toFixed(3)))
+    expect(num('FAR_ALPHA')).toBe(Number(num('FAR_ALPHA').toFixed(3)))
+  })
+
+  it('uses the same normalisation and exemptions', () => {
+    // GLSL: t = clamp((dist - near) / range, 0, 1), size and alpha lerp to the far values, scaled by amount.
+    expect(gl).toContain('clamp((-mv.z - uNear) / range, 0.0, 1.0)')
+    expect(gl).toContain('t * uAmount')
+    expect(gl).toContain('aHot > 0.5 || aFill > 1.5')
+    // JS: same exemption for the hot match and hovered (fill 2) dots.
+    expect(gl).toContain('this.hot[i] > 0.5 || fill[i] > 1.5')
+  })
+
+  it('the frame loop allocates nothing per item', () => {
+    const frame = gl.slice(gl.indexOf('  frame(rotation'), gl.indexOf('  dispose(): void'))
+    expect(frame).not.toMatch(/\bnew \w|=> |\.every\(|\.map\(|\.forEach\(|\.\.\./)
+    expect(frame).toContain('depthFade(depthNorm(camZ - this.world[i * 3 + 2], near, far), this.depthAmount, fx)')
+  })
+
+  it('disposes the box and axes geometry and materials', () => {
+    const d = gl.slice(gl.indexOf('  dispose(): void'))
+    for (const f of ['boxGeometry', 'axesGeometry', 'boxMaterial', 'axesMaterial']) expect(d).toContain(`this.${f}.dispose()`)
+  })
+})
+
+describe('Fig. 1 axis labels and button a11y', () => {
+  const idx = read('src/figure/index.ts')
+  it('attaches UMAP-1 and UMAP-2 to box edges and fades the fixed ones', () => {
+    expect(idx).toContain("'UMAP-1 →'")
+    expect(idx).toContain("view.edges.x, 'UMAP-1'")
+    expect(idx).toContain('axisX.style.opacity = fixed')
+  })
+  it('uses aria-disabled with a title instead of disabled, and no aria-pressed', () => {
+    expect(idx).toContain("setAttribute('aria-disabled', 'true')")
+    expect(idx).not.toContain('b.disabled')
+    expect(idx).not.toContain('aria-pressed')
+    expect(read('src/figure/mode.ts')).toContain('Finish the game to change the view')
+  })
+  it('places the UMAP-3 label without reading layout every frame', () => {
+    const body = idx.slice(idx.indexOf('function placeAxes'), idx.indexOf('function measureAxes'))
+    expect(body).not.toContain('offsetWidth')
+    expect(body).not.toContain('offsetHeight')
+  })
+})

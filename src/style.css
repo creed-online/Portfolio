@@ -1082,10 +1082,12 @@ a:hover {
     scroll-behavior: auto !important;
   }
 }
-.play-nn:disabled {
+/* While the game runs the button stays focusable (aria-disabled) and its title says why. */
+.play-nn[aria-disabled='true'] {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.play-nn:disabled:hover {
+.play-nn[aria-disabled='true']:hover,
+.play-nn[aria-disabled='true']:focus-visible {
   background: transparent;
 }
