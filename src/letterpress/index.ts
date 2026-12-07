@@ -23,7 +23,7 @@ function buildBlocks(root: HTMLElement): { frag: DocumentFragment; letters: HTML
   const frag = document.createDocumentFragment()
   const letters: HTMLElement[] = []
   let text = ''
-  const walk = (node: Node, into: Node): void => {
+  const walk = (node: Node, into: DocumentFragment | HTMLElement): void => {
     node.childNodes.forEach((child) => {
       if (child.nodeType === Node.TEXT_NODE) {
         const parts = (child.textContent ?? '').split(/(\s+)/)

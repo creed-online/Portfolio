@@ -24,14 +24,14 @@ export interface Sort {
 
 export const STEP = 1 / 120
 const K_POS = 70
-const C_POS = 5.5
+const C_POS = 8
 const K_ANG = 60
-const C_ANG = 3
+const C_ANG = 6
 const MAX_V = 900
 const MAX_W = 14
 const MAX_ANGLE = 2.4
-const REST_POS = 0.04
-const REST_ANG = 0.002
+const REST_POS = 0.1
+const REST_ANG = 0.004
 const REST_VEL = 0.05
 
 export function createSort(w: number, h: number): Sort {
