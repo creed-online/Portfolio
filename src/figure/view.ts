@@ -33,5 +33,10 @@ export interface FigureView {
   localOf(position: readonly number[]): readonly number[]
   /** Project a point in item-position space with the matrix of the last frame(); same output as frame() writes for items. */
   projectPosition(position: readonly number[], out: ScreenPoint): void
+  /**
+   * Fly-through camera: look at the group-local point (fx, fy, fz), `amount` (0..1) of the way in from
+   * the fitted view. null puts the camera back. The SVG fallback has no camera and ignores it.
+   */
+  setFlight(f: { fx: number; fy: number; fz: number; amount: number } | null): void
   dispose(): void
 }

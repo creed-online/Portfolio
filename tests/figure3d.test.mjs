@@ -78,7 +78,7 @@ describe('Fig. 1 axis labels and button a11y', () => {
   it('uses aria-disabled with a title instead of disabled, and no aria-pressed', () => {
     expect(idx).toContain("setAttribute('aria-disabled', 'true')")
     expect(idx).not.toContain('b.disabled')
-    expect(idx).not.toContain('aria-pressed')
+    expect(idx).not.toContain("b.setAttribute('aria-pressed'") // the flatten button; the fly-through auto toggle is separate
     expect(read('src/figure/mode.ts')).toContain('Finish the game to change the view')
   })
   it('places the UMAP-3 label without reading layout every frame', () => {
@@ -91,8 +91,8 @@ describe('Fig. 1 axis labels and button a11y', () => {
 describe('edge label rects are reserved', () => {
   const idx = read('src/figure/index.ts')
   it('reserves UMAP-1/2 rects alongside UMAP-3 and collapses them when hidden', () => {
-    expect(idx).toContain('reservedAll = [...reserved, zRect, edgeXRect, edgeYRect, ...youRects]')
-    expect(idx).toContain('let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect, ...youRects]')
+    expect(idx).toContain('reservedAll = [...reserved, zRect, edgeXRect, edgeYRect, ...youRects, flightRect]')
+    expect(idx).toContain('let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect, ...youRects, flightRect]')
     const body = idx.slice(idx.indexOf('function placeEdge'), idx.indexOf('function placeAxes'))
     expect(body).toContain('rect.w = rect.h = 0')
     expect(body).toContain('rotatedRect(')

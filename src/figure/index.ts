@@ -14,11 +14,30 @@ import { allocSegment, connector, nearestCorner, type Segment } from './connecto
 import { markNudgeSeen, nudgeSeen, shouldNudge, type NudgeEvent } from './nudge'
 import { allocLabels, layoutLabels, MODE_CLUSTER, type Rect } from './labels'
 import { nearestNeighbours } from './neighbours'
-import { depthOrder, edgeLabelPose, labelDepthVisible, rotatedRect, type EdgePose } from './orbit'
+import { depthOrder, edgeLabelPose, labelDepthVisible, orbitToward, rotatedRect, type EdgePose } from './orbit'
+import {
+  allocPose,
+  buildPath,
+  canFly,
+  copyPose,
+  FLY_LABEL,
+  flightPose,
+  legDone,
+  pathStops,
+  shouldAdvance,
+  STOP_S,
+  stepIndex,
+  stopCaption,
+  stopStatus,
+  type CamPose,
+  type FlightStop,
+} from './flight'
 import { BUSY_TITLE, ViewMode } from './mode'
 import { damp, swayYaw, type Rotation } from './rotation'
 import {
   allocStyles,
+  DIM_ALPHA,
+  dotSize,
   EMPTY_SEARCH,
   gameLabelOrder,
   gameStyles,
@@ -194,6 +213,30 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   youDot.append(youCore, youTag)
   youLayer.append(youSvg, ...youScores, youDot)
 
+  // Fly-through: one editorial caption card per stop, with step controls.
+  const flightEl = h('div', 'fig1__flight')
+  flightEl.hidden = true
+  flightEl.setAttribute('role', 'group')
+  flightEl.setAttribute('aria-label', 'Fly-through')
+  const flightKicker = h('p', 'fig1__flight-kicker')
+  const flightTitle = h('p', 'fig1__flight-title')
+  const flightSummary = h('p', 'fig1__flight-summary')
+  const flightSim = h('p', 'fig1__flight-sim')
+  const flightBar = h('div', 'fig1__flight-bar')
+  const flightBtn = (label: string, text: string): HTMLButtonElement => {
+    const b = h('button', 'fig1__flight-btn', text)
+    b.type = 'button'
+    b.setAttribute('aria-label', label)
+    return b
+  }
+  const flightPrev = flightBtn('Previous stop', '← prev')
+  const flightNext = flightBtn('Next stop', 'next →')
+  const flightAuto = flightBtn('Auto-advance', '▶ auto')
+  flightAuto.setAttribute('aria-pressed', 'false')
+  const flightExit = flightBtn('Exit fly-through (Escape)', 'exit ✕')
+  flightBar.append(flightPrev, flightNext, flightAuto, flightExit)
+  flightEl.append(flightKicker, flightTitle, flightSummary, flightSim, flightBar)
+
   const card = h('div', 'fig1__card')
   card.setAttribute('aria-hidden', 'true')
   const cardMeta = h('p', 'fig1__card-meta')
@@ -216,7 +259,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   cardDetails.type = 'button'
   cardDetails.tabIndex = -1
   cardActions.append(cardOpen, cardDetails)
-  card.append(cardInfo, cardPaper, cardMeta, cardTitle, cardSummary, cardLaunch, cardActions)
+  const cardFly = h('button', 'fig1__card-fly', `${FLY_LABEL} →`)
+  cardFly.type = 'button'
+  cardFly.tabIndex = -1 // pointer helper; the keyboard list has a Fly through button per item
+  card.append(cardInfo, cardPaper, cardMeta, cardTitle, cardSummary, cardLaunch, cardFly, cardActions)
 
   const status = h('p', 'fig1__sr')
   status.id = `${searchId}-status`
@@ -227,6 +273,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   list.setAttribute('aria-label', 'Fig. 1 items by cluster')
   const buttons: HTMLButtonElement[] = []
   const links: HTMLAnchorElement[] = []
+  const flyButtons: HTMLButtonElement[] = []
   // The game's keyboard and screen-reader way in (sighted visitors type "> play").
   const playButton = h('button', 'fig1__list-button fig1__list-play', 'Play Nearest Neighbour')
   playButton.type = 'button'
@@ -257,6 +304,12 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       b.dataset.index = String(i)
       buttons[i] = b
       li.append(b)
+      const fly = h('button', 'fig1__list-fly', FLY_LABEL)
+      fly.type = 'button'
+      fly.setAttribute('aria-label', `${FLY_LABEL} from ${it.title}`)
+      fly.dataset.fly = String(i)
+      flyButtons[i] = fly
+      li.append(' ', fly)
       ul.append(li)
     }
     group.append(ul)
@@ -293,7 +346,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   nudgePlay.setAttribute('aria-label', 'Play Nearest Neighbour')
   nudge.append(h('span', 'fig1__nudge-text', 'think you can read embeddings?'), nudgePlay)
 
-  plot.append(canvasLayer, labelLayer, youLayer, gameLine, card, searchRow, axisX, axisY, axisZ, edgeX, edgeY, gameLayer)
+  plot.append(canvasLayer, labelLayer, youLayer, gameLine, flightEl, card, searchRow, axisX, axisY, axisZ, edgeX, edgeY, gameLayer)
   root.append(plot, nudge, status, list)
   el.replaceChildren(root)
 
@@ -343,6 +396,26 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const youScoreLast = new Float32Array(TOP_K * 2 + TOP_K * 4 + 2).fill(NaN)
   const captionHome = opts.caption?.innerHTML ?? null
   let lastFocusId = ''
+  interface Leg {
+    from: CamPose
+    to: CamPose
+    t: number
+    dur: number
+    leaving: boolean
+  }
+  interface Flight {
+    path: number[]
+    stops: FlightStop[]
+    at: number
+    leg: Leg | null
+    auto: boolean
+    dwell: number
+    /** Flying back to the fitted view: the dimming is already gone. */
+    exiting: boolean
+  }
+  let flight: Flight | null = null
+  const flightNow = allocPose()
+  const rotOut: Rotation = { yaw: 0, pitch: 0 }
   let lastFocusAt = -Infinity
 
   const screen: ScreenPoint[] = items.map(() => ({ x: NaN, y: NaN, depth: Infinity }))
@@ -358,7 +431,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const edgeYRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
   /** The dot and the three score tags, so item labels keep clear of them (mutated in place each frame). */
   const youRects: Rect[] = Array.from({ length: TOP_K + 1 }, () => ({ x: -1000, y: -1000, w: 0, h: 0 }))
-  let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect, ...youRects]
+  const flightRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
+  let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect, ...youRects, flightRect]
   const lastX = new Float32Array(L.n).fill(NaN)
   const lastY = new Float32Array(L.n).fill(NaN)
   const lastVis = new Uint8Array(L.n).fill(2)
@@ -395,11 +469,13 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   function onContextLost(e: Event): void {
     e.preventDefault()
     if (view.kind !== 'webgl') return
+    exitFlight(true)
     // Swap to the static scatter rather than leave a blank figure.
     view.dispose()
     canvasLayer.replaceChildren()
     view = createView(true)
     vm.contextLost()
+    flyButtons.forEach((b) => (b.hidden = true))
     syncFlattenButton()
     view.resize(width, height)
     view.setStyles(styles)
@@ -410,13 +486,16 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   function applyState(): void {
     if (look) gameStyles(items, look, hovered, styles)
     else pointStyles(items, search, hovered, styles)
+    const fl = flight && !flight.exiting ? flight : null
+    if (fl && !look) applyFlightStyles(fl)
     view.setStyles(styles)
     order = look ? gameLabelOrder(items, look, hovered) : labelOrder(items, search, hovered)
+    if (fl && !look) order = [...new Set([fl.path[fl.at], ...fl.path, ...order])]
     for (let k = 0; k < clusterIds.length; k++) order.push(n + k)
     const revealing = look !== null && look.phase !== 'prompt'
     items.forEach((it, i) => {
       const lab = labels[i]
-      const hot = look ? revealing && i === lookBest : search.best === it.id
+      const hot = look ? revealing && i === lookBest : fl ? i === fl.path[fl.at] : search.best === it.id
       const pick = revealing && i === lookPick && i !== lookBest
       const text = pick ? `your pick: ${it.title}` : it.title
       if (lab.textContent !== text) lab.textContent = text
@@ -424,7 +503,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       lab.classList.toggle('is-pick', pick)
       lab.classList.toggle('is-hover', i === hovered && !revealing)
       lab.classList.toggle('is-dim', styles.alpha[i] < 1 && !pick)
-      L.forced[i] = hot || pick || i === hovered || (you !== null && !look && you.result.indices.includes(i)) ? 1 : 0
+      L.forced[i] = hot || pick || i === hovered || (you !== null && !look && you.result.indices.includes(i)) || (fl !== null && !look && fl.path.includes(i)) ? 1 : 0
       L.wide[i] = it.kind === 'project' ? 1 : 0
       // The pick's label keeps clear of its ring (and the italic overhang).
       baseR[i] = styles.size[i] / 2 + (pick ? PICK_LABEL_EXTRA_PX : 0)
@@ -446,10 +525,11 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function updateCard(): void {
     const it = hovered >= 0 ? items[hovered] : null
-    if (!it || panel.isOpen || look) {
+    if (!it || panel.isOpen || look || (flight && !flight.exiting)) {
       card.classList.remove('is-shown')
       return
     }
+    cardFly.hidden = !canFly(view.kind === 'webgl', vm.busy)
     cardMeta.textContent = meta(it)
     cardTitle.textContent = it.title
     cardSummary.textContent = it.summary
@@ -659,7 +739,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000))
     lastNow = now
     const interacting = drag !== null || (hovered >= 0 && hoverSource === 'pointer')
-    const idle = !look && !reduced && view.kind === 'webgl' && !interacting && !vm.anim && !vm.spinning && now - lastInteraction > IDLE_AFTER_MS
+    const idle = !look && !flight && !reduced && view.kind === 'webgl' && !interacting && !vm.anim && !vm.spinning && now - lastInteraction > IDLE_AFTER_MS
+    tickFlight(dt)
     const wasSpinning = vm.spinning
     vm.step(dt, drag !== null)
     if (wasSpinning && vm.spinning) touch()
@@ -671,7 +752,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     view.frame(shown, screen, clusterScreen)
     placeLabels()
     dirty = false
-    const moving = vm.moving
+    const moving = vm.moving || (flight !== null && (flight.leg !== null || flight.auto))
     const swaying = idle || swayWeight > 1e-3
     if ((moving || swaying || dirty) && view.kind === 'webgl') wake()
     else if (!reduced && view.kind === 'webgl' && !interacting) {
@@ -704,6 +785,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function setMode(next3D: boolean, announce = true): void {
+    if (flight && vm.is3D !== next3D) exitFlight(true)
     if (!vm.setMode(next3D)) return
     touch()
     syncFlattenButton()
@@ -793,6 +875,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function onInput(): void {
     if (game) return
+    if (flight) exitFlight()
     hintNote = embedding ? hintNote : null
     runSearch(input.value)
   }
@@ -1042,6 +1125,215 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     }
   }
 
+  // ---------- Fly-through ----------
+  /** Dim everything off the path; the current stop takes the single infrared dot. */
+  function applyFlightStyles(fl: Flight): void {
+    const cur = fl.path[fl.at]
+    items.forEach((it, i) => {
+      const here = i === cur
+      if (!fl.path.includes(i)) styles.alpha[i] = DIM_ALPHA
+      styles.hot[i] = here ? 1 : 0
+      styles.fill[i] = it.kind === 'project' ? 1 : 0
+      styles.size[i] = dotSize(it.kind, here, false)
+    })
+  }
+
+  /** The camera at stop `i`: look at it, and (3D) turn the cloud to face it the short way round from `baseYaw`. */
+  function stopPose(i: number, amount: number, baseYaw: number, out: CamPose): CamPose {
+    const p = view.local(i)
+    out.fx = p[0]
+    out.fy = p[1]
+    out.fz = p[2]
+    out.amount = amount
+    if (vm.is3D) {
+      orbitToward(p, baseYaw, rotOut)
+      out.yaw = rotOut.yaw
+      out.pitch = rotOut.pitch
+    } else {
+      // The flat map keeps its (clamped) view; the camera just slides and moves in.
+      out.yaw = cur.yaw
+      out.pitch = cur.pitch
+    }
+    return out
+  }
+
+  function measureFlight(): void {
+    if (flightEl.hidden) {
+      flightRect.x = flightRect.y = -1000
+      flightRect.w = flightRect.h = 0
+      return
+    }
+    const pr = plot.getBoundingClientRect()
+    const r = flightEl.getBoundingClientRect()
+    flightRect.x = r.left - pr.left - plot.clientLeft
+    flightRect.y = r.top - pr.top - plot.clientTop
+    flightRect.w = r.width
+    flightRect.h = r.height
+  }
+
+  function renderStop(): void {
+    if (!flight) return
+    const c = stopCaption(flight.stops[flight.at], flight.at, flight.stops.length)
+    flightKicker.textContent = c.kicker
+    flightTitle.textContent = c.title
+    flightSummary.textContent = c.summary
+    flightSim.textContent = c.similarity
+    flightPrev.disabled = flight.at === 0
+    flightNext.disabled = flight.at === flight.stops.length - 1
+    flightAuto.setAttribute('aria-pressed', String(flight.auto))
+    flightAuto.textContent = flight.auto ? '❚❚ auto' : '▶ auto'
+    status.textContent = stopStatus(c)
+    measureFlight()
+    applyState()
+  }
+
+  function startFlight(i: number): void {
+    if (disposed || i < 0 || !canFly(view.kind === 'webgl', vm.busy)) return
+    const path = buildPath(items, i)
+    if (path.length < 2) return
+    if (flight) exitFlight(true)
+    panel.close()
+    armed = -1
+    cancelGrace()
+    setHover(-1, 'api')
+    removeSearchForFlight()
+    vm.spin.yaw = vm.spin.pitch = 0
+    const from = copyPose({ fx: 0, fy: 0, fz: 0, amount: 0, yaw: cur.yaw, pitch: cur.pitch }, allocPose())
+    stopPose(path[0], 0, cur.yaw, from)
+    from.yaw = cur.yaw
+    from.pitch = cur.pitch
+    const to = stopPose(path[0], 1, cur.yaw, allocPose())
+    flight = { path, stops: pathStops(items, path), at: 0, leg: { from, to, t: 0, dur: reduced ? 0 : STOP_S, leaving: false }, auto: false, dwell: 0, exiting: false }
+    copyPose(from, flightNow)
+    flightEl.hidden = false
+    root.classList.add('is-flying')
+    document.addEventListener('keydown', onFlightKey)
+    touch()
+    visitFocus(items[i].id)
+    renderStop()
+    markDirty()
+  }
+
+  function removeSearchForFlight(): void {
+    if (!input.value && !search.query) return
+    input.value = ''
+    hintNote = null
+    runSearch('')
+  }
+
+  function goToStop(k: number): void {
+    const f = flight
+    if (!f || f.exiting || k === f.at) return
+    const from = copyPose(flightNow, allocPose())
+    const to = stopPose(f.path[k], 1, from.yaw, allocPose())
+    f.at = k
+    f.dwell = 0
+    f.leg = { from, to, t: 0, dur: reduced ? 0 : STOP_S, leaving: false }
+    touch()
+    visitFocus(items[f.path[k]].id)
+    renderStop()
+    markDirty()
+  }
+
+  function stepFlight(dir: 1 | -1): void {
+    if (flight) goToStop(stepIndex(flight.at, dir, flight.stops.length))
+  }
+
+  /** Leave the fly-through: the dimming goes at once, the camera eases back (cut for reduced motion or `instant`). */
+  function exitFlight(instant = false): void {
+    const f = flight
+    if (!f || f.exiting) return
+    document.removeEventListener('keydown', onFlightKey)
+    flightEl.hidden = true
+    root.classList.remove('is-flying')
+    measureFlight()
+    if (instant || reduced || view.kind !== 'webgl') {
+      flight = null
+      view.setFlight(null)
+    } else {
+      f.exiting = true
+      f.auto = false
+      const from = copyPose(flightNow, allocPose())
+      const to = copyPose(flightNow, allocPose())
+      to.amount = 0
+      f.leg = { from, to, t: 0, dur: STOP_S * 0.7, leaving: true }
+    }
+    applyState()
+    markDirty()
+  }
+
+  /** Every frame while flying: advance the leg (or dwell and auto-advance) and aim the camera. */
+  function tickFlight(dt: number): void {
+    const f = flight
+    if (!f) return
+    const leg = f.leg
+    if (leg) {
+      leg.t += dt
+      flightPose(leg.from, leg.to, leg.t, leg.dur, flightNow)
+      if (legDone(leg.t, leg.dur)) {
+        copyPose(leg.to, flightNow)
+        f.leg = null
+        if (leg.leaving) {
+          flight = null
+          view.setFlight(null)
+          markDirty()
+          return
+        }
+      }
+    } else {
+      // At a stop: keep looking at it (the layout may have changed), and count down to auto-advance.
+      const p = view.local(f.path[f.at])
+      flightNow.fx = p[0]
+      flightNow.fy = p[1]
+      flightNow.fz = p[2]
+      f.dwell += dt
+      if (shouldAdvance(f.auto, f.dwell, f.at, f.stops.length)) goToStop(f.at + 1)
+      else if (f.auto && f.at === f.stops.length - 1) {
+        f.auto = false
+        renderStop()
+      }
+    }
+    view.setFlight(flightNow)
+    if (vm.is3D && !vm.anim) {
+      cur.yaw = target.yaw = flightNow.yaw
+      cur.pitch = target.pitch = flightNow.pitch
+    }
+  }
+
+  function onFlightKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      exitFlight()
+      status.textContent = 'Left the fly-through.'
+      return
+    }
+    const typing = (e.target as Element | null)?.closest?.('input, textarea')
+    if (typing) return
+    if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      stepFlight(1)
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      stepFlight(-1)
+    }
+  }
+
+  function onFlightClick(e: MouseEvent): void {
+    const t = e.target as Element
+    if (t.closest('.fig1__flight-btn') === flightPrev) stepFlight(-1)
+    else if (t.closest('.fig1__flight-btn') === flightNext) stepFlight(1)
+    else if (t.closest('.fig1__flight-btn') === flightAuto && flight) {
+      flight.auto = !flight.auto
+      flight.dwell = 0
+      renderStop()
+      markDirty()
+    } else if (t.closest('.fig1__flight-btn') === flightExit) {
+      exitFlight()
+      status.textContent = 'Left the fly-through.'
+      input.focus({ preventScroll: true })
+    }
+  }
+
   // ---------- pointer ----------
   let graceTimer = 0
   /** Touch: the project dot tapped once (its card is showing); a second tap opens it. */
@@ -1073,7 +1365,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function onPointerDown(e: PointerEvent): void {
-    if (e.button !== 0 || searchRow.contains(e.target as Node) || card.contains(e.target as Node) || youRemove.contains(e.target as Node)) return
+    if (e.button !== 0 || searchRow.contains(e.target as Node) || card.contains(e.target as Node) || youRemove.contains(e.target as Node) || flightEl.contains(e.target as Node)) return
     vm.grab(e.timeStamp) // grabbing the cloud stops it
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: { yaw: target.yaw, pitch: target.pitch }, moved: false }
     touch()
@@ -1085,6 +1377,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       const dy = e.clientY - drag.y
       if (!drag.moved && Math.hypot(dx, dy) > CLICK_SLOP_PX && view.kind === 'webgl') {
         drag.moved = true
+        if (flight) exitFlight() // grabbing the cloud takes the controls back
         plot.setPointerCapture?.(e.pointerId)
         root.classList.add('is-dragging')
         if (hoverSource === 'pointer') setHover(-1, 'pointer')
@@ -1168,7 +1461,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   function onCardClick(e: MouseEvent): void {
     const t = e.target as Element
     if (hovered < 0) return
-    if (t.closest('.fig1__card-info, .fig1__card-details')) {
+    if (t.closest('.fig1__card-fly')) {
+      armed = -1
+      startFlight(hovered)
+    } else if (t.closest('.fig1__card-info, .fig1__card-details')) {
       armed = -1
       openPanel(hovered)
     } else if (t.closest('.fig1__card-open')) {
@@ -1189,6 +1485,11 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     const t = e.target as Element
     if (t.closest('.fig1__list-play')) {
       void startGame()
+      return
+    }
+    const fly = t.closest<HTMLElement>('[data-fly]')
+    if (fly && !game) {
+      startFlight(Number(fly.dataset.fly))
       return
     }
     if (game) {
@@ -1255,7 +1556,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (result) boxes.push(...(result.classList.contains('nn-result--end') ? [result] : Array.from(result.children)))
     measureAxes()
     reserved = boxes.map(rel)
-    reservedAll = [...reserved, zRect, edgeXRect, edgeYRect, ...youRects]
+    measureFlight()
+    reservedAll = [...reserved, zRect, edgeXRect, edgeYRect, ...youRects, flightRect]
     markDirty()
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
@@ -1292,9 +1594,11 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   list.addEventListener('click', onListClick)
   nudgePlay.addEventListener('click', onNudgeClick)
   hint.addEventListener('click', onHintClick)
+  flightEl.addEventListener('click', onFlightClick)
   youRemove.addEventListener('click', removeYou)
   opts.flattenButton?.addEventListener('click', onFlattenClick)
   syncFlattenButton()
+  flyButtons.forEach((b) => (b.hidden = view.kind !== 'webgl'))
   const fontsReady = document.fonts?.ready
   fontsReady?.then(() => {
     if (!disposed) {
@@ -1337,6 +1641,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       }
     })
     playButton.hidden = playing
+    flyButtons.forEach((b) => (b.hidden = playing || view.kind !== 'webgl'))
   }
 
   function onGameKey(e: KeyboardEvent): void {
@@ -1375,6 +1680,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     vm.gameStarted()
     touch()
     markDirty()
+    exitFlight(true)
     embedSeq++ // a sentence still being embedded is dropped; the game plays on the plain map
     embedding = false
     hintNote = null
@@ -1423,6 +1729,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function focusItem(id: string): void {
     exitGame()
+    exitFlight(true)
     const i = indexOf(id)
     if (i < 0) return
     setHover(i, 'api')
@@ -1434,6 +1741,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   return {
     search(q: string): string[] {
       exitGame()
+      exitFlight(true)
       input.value = q
       return runSearch(q)
     },
@@ -1459,6 +1767,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       window.clearInterval(nudgeTimer)
       nudgePlay.removeEventListener('click', onNudgeClick)
       hint.removeEventListener('click', onHintClick)
+      flightEl.removeEventListener('click', onFlightClick)
+      document.removeEventListener('keydown', onFlightKey)
       youRemove.removeEventListener('click', removeYou)
       embedSeq++
       if (you) setCaption(null)

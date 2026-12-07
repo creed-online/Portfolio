@@ -65,6 +65,8 @@ export class SVGView implements FigureView {
 
   setDepth(): void {}
 
+  setFlight(): void {}
+
   setStyles(s: PointStyles): void {
     for (let i = 0; i < this.outer.length; i++) {
       const hot = s.hot[i] > 0.5
