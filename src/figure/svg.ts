@@ -19,10 +19,18 @@ export class SVGView implements FigureView {
   private readonly groups: SVGGElement[] = []
   private readonly pct: { x: number; y: number }[]
   private readonly clusterPct: { x: number; y: number }[]
+  readonly fade: Float32Array
+  readonly clusterFade: Float32Array
+  readonly scale: Float32Array
+  readonly zAxis = { x: NaN, y: NaN }
+  readonly edges = { x: { x: NaN, y: NaN, dx: NaN, dy: NaN, ox: NaN, oy: NaN }, y: { x: NaN, y: NaN, dx: NaN, dy: NaN, ox: NaN, oy: NaN } }
   private width = 1
   private height = 1
 
   constructor(host: HTMLElement, items: readonly EmbeddedProject[], clusterAnchors: readonly (readonly number[])[]) {
+    this.fade = new Float32Array(items.length).fill(1)
+    this.scale = new Float32Array(items.length).fill(1)
+    this.clusterFade = new Float32Array(clusterAnchors.length).fill(1)
     this.svg = document.createElementNS(NS, 'svg')
     this.svg.setAttribute('class', 'fig1__svg')
     this.svg.setAttribute('aria-hidden', 'true')
@@ -54,6 +62,8 @@ export class SVGView implements FigureView {
     this.width = Math.max(1, width)
     this.height = Math.max(1, height)
   }
+
+  setDepth(): void {}
 
   setStyles(s: PointStyles): void {
     for (let i = 0; i < this.outer.length; i++) {

@@ -14,7 +14,9 @@ import { allocSegment, connector, nearestCorner, type Segment } from './connecto
 import { markNudgeSeen, nudgeSeen, shouldNudge, type NudgeEvent } from './nudge'
 import { allocLabels, layoutLabels, MODE_CLUSTER, type Rect } from './labels'
 import { nearestNeighbours } from './neighbours'
-import { damp, dragRotation, rotationToward, swayYaw, type Rotation } from './rotation'
+import { depthOrder, edgeLabelPose, labelDepthVisible, rotatedRect, type EdgePose } from './orbit'
+import { BUSY_TITLE, ViewMode } from './mode'
+import { damp, swayYaw, type Rotation } from './rotation'
 import {
   allocStyles,
   EMPTY_SEARCH,
@@ -35,6 +37,11 @@ export interface FigureOptions {
   reducedMotion?: boolean
   /** Skip WebGL and draw the static SVG scatter. */
   forceFallback?: boolean
+  /**
+   * The page's "Flatten to 2D" / "Back to 3D" button. The figure wires it, keeps its label in
+   * step with the mode and hides it when it falls back to the 2D SVG scatter.
+   */
+  flattenButton?: HTMLButtonElement | null
 }
 
 export interface FigureHandle {
@@ -47,12 +54,13 @@ export interface FigureHandle {
   focusSearch(): void
   /** Start Nearest Neighbour (loads it on demand); no-op while a game is running. */
   startGame(): Promise<void>
+  /** Flatten to the 2D map (true) or go back to the 3D orbit (false); returns whether it is flat now. No-op on the SVG fallback. */
+  setFlat(flat: boolean): boolean
 }
 
 const PICK_RADIUS_PX = 14
 const TOUCH_PICK_RADIUS_PX = 24
 const CLICK_SLOP_PX = 5
-const ROTATE_LAMBDA = 9
 const SWAY_LAMBDA = 1.5
 const IDLE_AFTER_MS = 1800
 /** Grace period for the pointer to travel from a dot to its card before the card hides. */
@@ -60,6 +68,10 @@ const CARD_GRACE_MS = 220
 /** Extra room between the "your pick" label and its ring. */
 const PICK_LABEL_EXTRA_PX = 4
 const NUDGE_TICK_MS = 1000
+/** Weight of "nearer labels first" in the 3D label order (list positions per full fade). */
+const DEPTH_ORDER_STRENGTH = 12
+/** Px between a box edge and the axis label riding it. */
+const EDGE_LABEL_OFFSET_PX = 16
 
 /** 'tap': a first touch on a project dot; the card shows Open / Details, a second tap opens. */
 type HoverSource = 'pointer' | 'focus' | 'api' | 'tap'
@@ -105,6 +117,13 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   labelLayer.setAttribute('aria-hidden', 'true')
   const axisX = h('span', 'fig1__axis fig1__axis--x', 'UMAP-1 →')
   const axisY = h('span', 'fig1__axis fig1__axis--y', 'UMAP-2 →')
+  const axisZ = h('span', 'fig1__axis fig1__axis--z', 'UMAP-3')
+  axisZ.setAttribute('aria-hidden', 'true')
+  // While 3D, UMAP-1 and UMAP-2 ride the box edges (the fixed ones on the plot edges fade out).
+  const edgeX = h('span', 'fig1__axis fig1__axis--edge', 'UMAP-1 →')
+  const edgeY = h('span', 'fig1__axis fig1__axis--edge', 'UMAP-2 →')
+  edgeX.setAttribute('aria-hidden', 'true')
+  edgeY.setAttribute('aria-hidden', 'true')
   axisX.setAttribute('aria-hidden', 'true')
   axisY.setAttribute('aria-hidden', 'true')
 
@@ -225,7 +244,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   nudgePlay.setAttribute('aria-label', 'Play Nearest Neighbour')
   nudge.append(h('span', 'fig1__nudge-text', 'think you can read embeddings?'), nudgePlay)
 
-  plot.append(canvasLayer, labelLayer, gameLine, card, searchRow, axisX, axisY, gameLayer)
+  plot.append(canvasLayer, labelLayer, gameLine, card, searchRow, axisX, axisY, axisZ, edgeX, edgeY, gameLayer)
   root.append(plot, nudge, status, list)
   el.replaceChildren(root)
 
@@ -235,9 +254,11 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   let hoverSource: HoverSource = 'pointer'
   const styles = allocStyles(n)
   let order: number[] = []
-  const cur: Rotation = { yaw: 0, pitch: 0 }
-  const target: Rotation = { yaw: 0, pitch: 0 }
   const shown: Rotation = { yaw: 0, pitch: 0 }
+  let edgeXSize = { w: 0, h: 0 }
+  let edgeYSize = { w: 0, h: 0 }
+  let lastAxisW = 0
+  let lastAxisH = 0
   let swayWeight = 0
   let swayT = 0
   let lastInteraction = -Infinity
@@ -258,7 +279,6 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   let avoidSeg: Segment | null = null
   let game: NNController | null = null
   let look: GameLook | null = null
-  let gameLoading = false
   let lookPick = -1
   let lookBest = -1
   let lookHidden = -1
@@ -267,6 +287,14 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   const clusterScreen: ScreenPoint[] = clusterIds.map(() => ({ x: NaN, y: NaN, depth: Infinity }))
   const L = allocLabels(n + clusterIds.length)
   for (let k = 0; k < clusterIds.length; k++) L.mode[n + k] = MODE_CLUSTER
+  const baseR = new Float32Array(n)
+  const fadeAll = new Float32Array(L.n).fill(1)
+  const lastFade = new Float32Array(L.n).fill(NaN)
+  const placeOrder: number[] = []
+  const zRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
+  const edgeXRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
+  const edgeYRect: Rect = { x: -1000, y: -1000, w: 0, h: 0 }
+  let reservedAll: Rect[] = [zRect, edgeXRect, edgeYRect]
   const lastX = new Float32Array(L.n).fill(NaN)
   const lastY = new Float32Array(L.n).fill(NaN)
   const lastVis = new Uint8Array(L.n).fill(2)
@@ -274,6 +302,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   // ---------- view ----------
   let view: FigureView = createView()
+  /** The 3D / flat / game state machine (see mode.ts); cur, target and spin are its live objects. */
+  const vm = new ViewMode(view.kind === 'webgl', reduced)
+  const { cur, target } = vm
 
   function createView(forceSvg = false): FigureView {
     if (!opts.forceFallback && !forceSvg) {
@@ -304,6 +335,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     view.dispose()
     canvasLayer.replaceChildren()
     view = createView(true)
+    vm.contextLost()
+    syncFlattenButton()
     view.resize(width, height)
     view.setStyles(styles)
     markDirty()
@@ -330,7 +363,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       L.forced[i] = hot || pick || i === hovered ? 1 : 0
       L.wide[i] = it.kind === 'project' ? 1 : 0
       // The pick's label keeps clear of its ring (and the italic overhang).
-      L.r[i] = styles.size[i] / 2 + (pick ? PICK_LABEL_EXTRA_PX : 0)
+      baseR[i] = styles.size[i] / 2 + (pick ? PICK_LABEL_EXTRA_PX : 0)
+      L.r[i] = baseR[i] * view.scale[i]
     })
     measureLabels()
     updateCard()
@@ -370,23 +404,39 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   function placeLabels(): void {
+    const depth = vm.depth
+    const cues = depth > 0.01
     for (let i = 0; i < n; i++) {
       const p = screen[i]
-      const ok = p.depth >= -1 && p.depth <= 1 && i !== lookHidden
+      const f = cues ? view.fade[i] : 1
+      // Far labels drop out while 3D (forced ones - hot, hovered, picked - always stay).
+      const ok = p.depth >= -1 && p.depth <= 1 && i !== lookHidden && labelDepthVisible(f, L.forced[i] === 1, cues)
       L.x[i] = ok ? p.x : NaN
       L.y[i] = ok ? p.y : NaN
+      L.r[i] = baseR[i] * (cues ? view.scale[i] : 1)
+      fadeAll[i] = L.forced[i] ? 1 : f
     }
     placeGameLine()
     for (let k = 0; k < clusterIds.length; k++) {
       const p = clusterScreen[k]
-      const ok = p.depth >= -1 && p.depth <= 1
+      const f = cues ? view.clusterFade[k] : 1
+      const ok = p.depth >= -1 && p.depth <= 1 && labelDepthVisible(f, false, cues)
       L.x[n + k] = ok ? p.x : NaN
       L.y[n + k] = ok ? p.y : NaN
+      fadeAll[n + k] = f
     }
-    layoutLabels(L, order, width, height, reserved, avoidSeg)
+    placeAxes()
+    // Nearer labels first, so far ones give way when they collide.
+    const o = cues ? depthOrder(order, fadeAll, L.forced, DEPTH_ORDER_STRENGTH * depth, placeOrder) : order
+    layoutLabels(L, o, width, height, reservedAll, avoidSeg)
     for (let i = 0; i < L.n; i++) {
       const vis = L.visible[i]
       const elx = labelEls[i]
+      const fd = fadeAll[i]
+      if (vis && Math.abs(fd - lastFade[i]) > 0.02) {
+        elx.style.setProperty('--fade', fd.toFixed(2))
+        lastFade[i] = fd
+      }
       if (vis !== lastVis[i]) {
         elx.style.visibility = vis ? 'visible' : 'hidden'
         lastVis[i] = vis
@@ -411,6 +461,92 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       if (y + ch > height) y = p.y - off - ch
       card.style.transform = `translate(${Math.max(0, x).toFixed(1)}px, ${Math.max(0, y).toFixed(1)}px)`
     }
+  }
+
+  /**
+   * The axis labels. While 3D, UMAP-1/2/3 ride the box edges (the fixed plot-edge labels fade out as depth
+   * grows). UMAP-3 also reserves its box from the labels. Writes are skipped when nothing changed, and
+   * label sizes come from the cache filled in measure(), so no layout is forced per frame.
+   */
+  const edgePose: EdgePose = { x: 0, y: 0, deg: 0, flipped: false }
+  const axisCache = {
+    z: { op: '', tf: '' },
+    ex: { op: '', tf: '', flip: false },
+    ey: { op: '', tf: '', flip: false },
+    fixed: '',
+  }
+  function setOpacity(el: HTMLElement, c: { op: string }, v: number): void {
+    const next = v <= 0.02 ? '0' : v.toFixed(2)
+    if (c.op !== next) {
+      c.op = next
+      el.style.opacity = next
+    }
+  }
+
+  function placeEdge(
+    el: HTMLElement,
+    c: { op: string; tf: string; flip: boolean },
+    anchor: Parameters<typeof edgeLabelPose>[0],
+    name: string,
+    opacity: number,
+    size: { w: number; h: number },
+    rect: Rect,
+  ): void {
+    if (opacity <= 0.02 || !edgeLabelPose(anchor, EDGE_LABEL_OFFSET_PX, edgePose)) {
+      setOpacity(el, c, 0)
+      // Hidden label: its reserved rect collapses so it blocks nothing.
+      rect.x = rect.y = -1000
+      rect.w = rect.h = 0
+      return
+    }
+    // The label is centred on (x, y) and turned, so reserve its rotated bounds.
+    rotatedRect(edgePose.x, edgePose.y, size.w, size.h, edgePose.deg, rect)
+    if (c.flip !== edgePose.flipped) {
+      c.flip = edgePose.flipped
+      el.textContent = c.flip ? `← ${name}` : `${name} →`
+    }
+    const tf = `translate(${edgePose.x.toFixed(1)}px, ${edgePose.y.toFixed(1)}px) translate(-50%, -50%) rotate(${edgePose.deg.toFixed(1)}deg)`
+    if (tf !== c.tf) {
+      c.tf = tf
+      el.style.transform = tf
+    }
+    setOpacity(el, c, opacity)
+  }
+
+  function placeAxes(): void {
+    const depth = vm.depth
+    const fixed = depth >= 0.995 ? '0' : (1 - depth).toFixed(2)
+    if (fixed !== axisCache.fixed) {
+      axisCache.fixed = fixed
+      axisX.style.opacity = fixed
+      axisY.style.opacity = fixed
+    }
+    placeEdge(edgeX, axisCache.ex, view.edges.x, 'UMAP-1', depth, edgeXSize, edgeXRect)
+    placeEdge(edgeY, axisCache.ey, view.edges.y, 'UMAP-2', depth, edgeYSize, edgeYRect)
+    const p = view.zAxis
+    const show = depth > 0.05 && p.x === p.x
+    setOpacity(axisZ, axisCache.z, show ? depth : 0)
+    if (!show) {
+      zRect.x = zRect.y = -1000
+      zRect.w = zRect.h = 0
+      return
+    }
+    zRect.w = lastAxisW
+    zRect.h = lastAxisH
+    zRect.x = Math.min(Math.max(0, p.x + 8), Math.max(0, width - lastAxisW - 2))
+    zRect.y = Math.min(Math.max(0, p.y + 2), Math.max(0, height - lastAxisH - 2))
+    const tf = `translate(${zRect.x.toFixed(1)}px, ${zRect.y.toFixed(1)}px)`
+    if (tf !== axisCache.z.tf) {
+      axisCache.z.tf = tf
+      axisZ.style.transform = tf
+    }
+  }
+
+  function measureAxes(): void {
+    edgeXSize = { w: edgeX.offsetWidth, h: edgeX.offsetHeight }
+    edgeYSize = { w: edgeY.offsetWidth, h: edgeY.offsetHeight }
+    lastAxisW = axisZ.offsetWidth
+    lastAxisH = axisZ.offsetHeight
   }
 
   /**
@@ -458,23 +594,19 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000))
     lastNow = now
     const interacting = drag !== null || (hovered >= 0 && hoverSource === 'pointer')
-    const idle = !look && !reduced && view.kind === 'webgl' && !interacting && now - lastInteraction > IDLE_AFTER_MS
-    if (reduced) {
-      cur.yaw = target.yaw
-      cur.pitch = target.pitch
-      swayWeight = 0
-    } else {
-      cur.yaw = damp(cur.yaw, target.yaw, ROTATE_LAMBDA, dt)
-      cur.pitch = damp(cur.pitch, target.pitch, ROTATE_LAMBDA, dt)
-      swayWeight = damp(swayWeight, idle ? 1 : 0, SWAY_LAMBDA, dt)
-      if (swayWeight > 1e-3) swayT += dt
-    }
+    const idle = !look && !reduced && view.kind === 'webgl' && !interacting && !vm.anim && !vm.spinning && now - lastInteraction > IDLE_AFTER_MS
+    const wasSpinning = vm.spinning
+    vm.step(dt, drag !== null)
+    if (wasSpinning && vm.spinning) touch()
+    swayWeight = reduced ? 0 : damp(swayWeight, idle ? 1 : 0, SWAY_LAMBDA, dt)
+    if (!reduced && swayWeight > 1e-3) swayT += dt
+    view.setDepth(vm.depth)
     shown.yaw = cur.yaw + swayYaw(swayT, swayWeight)
     shown.pitch = cur.pitch
     view.frame(shown, screen, clusterScreen)
     placeLabels()
     dirty = false
-    const moving = Math.abs(cur.yaw - target.yaw) > 1e-4 || Math.abs(cur.pitch - target.pitch) > 1e-4
+    const moving = vm.moving
     const swaying = idle || swayWeight > 1e-3
     if ((moving || swaying || dirty) && view.kind === 'webgl') wake()
     else if (!reduced && view.kind === 'webgl' && !interacting) {
@@ -489,6 +621,39 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     lastInteraction = performance.now()
   }
 
+  // ---------- 3D / flat ----------
+  function syncFlattenButton(): void {
+    const b = opts.flattenButton
+    if (!b) return
+    const st = vm.button()
+    b.hidden = st.hidden
+    if (b.textContent !== st.label) b.textContent = st.label
+    // aria-disabled (not disabled) while a game runs: still focusable, and the title says why.
+    if (st.disabled) {
+      b.setAttribute('aria-disabled', 'true')
+      b.title = st.title
+    } else {
+      b.removeAttribute('aria-disabled')
+      b.removeAttribute('title')
+    }
+  }
+
+  function setMode(next3D: boolean, announce = true): void {
+    if (!vm.setMode(next3D)) return
+    touch()
+    syncFlattenButton()
+    if (announce) status.textContent = next3D ? 'Back to the 3D view. Drag to orbit.' : 'Flattened to the 2D map.'
+    markDirty()
+  }
+
+  function onFlattenClick(): void {
+    if (vm.busy) {
+      status.textContent = BUSY_TITLE + '.'
+      return
+    }
+    setMode(!vm.is3D)
+  }
+
   // ---------- hover / select ----------
   function setHover(i: number, source: HoverSource): void {
     if (i === hovered && source === hoverSource) return
@@ -501,11 +666,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function frameTo(i: number): void {
     if (view.kind !== 'webgl') return
-    rotationToward(view.local(i), target)
-    if (reduced) {
-      cur.yaw = target.yaw
-      cur.pitch = target.pitch
-    }
+    vm.frameTo(view.local(i))
     touch()
     markDirty()
   }
@@ -590,8 +751,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
         e.preventDefault()
         input.value = ''
         runSearch('')
-        target.yaw = 0
-        target.pitch = 0
+        vm.resetView()
         markDirty()
       } else {
         input.blur()
@@ -631,6 +791,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function onPointerDown(e: PointerEvent): void {
     if (e.button !== 0 || searchRow.contains(e.target as Node) || card.contains(e.target as Node)) return
+    vm.grab(e.timeStamp) // grabbing the cloud stops it
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: { yaw: target.yaw, pitch: target.pitch }, moved: false }
     touch()
   }
@@ -646,7 +807,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
         if (hoverSource === 'pointer') setHover(-1, 'pointer')
       }
       if (drag.moved) {
-        dragRotation(drag.start, dx, dy, target)
+        vm.dragTo(drag.start, dx, dy, e.timeStamp)
         touch()
         markDirty()
         return
@@ -674,6 +835,8 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (!drag || e.pointerId !== drag.id) return
     const wasDrag = drag.moved
     drag = null
+    vm.release(wasDrag, e.timeStamp)
+    if (vm.spinning) markDirty()
     root.classList.remove('is-dragging')
     if (plot.hasPointerCapture?.(e.pointerId)) plot.releasePointerCapture(e.pointerId)
     touch()
@@ -707,6 +870,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function onPointerCancel(): void {
     drag = null
+    vm.grab(0)
     root.classList.remove('is-dragging')
   }
 
@@ -766,7 +930,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function maybeNudge(event: NudgeEvent): void {
     if (event === 'tick' && running()) nudgeVisibleMs += NUDGE_TICK_MS
-    const state = { seen: nudgeDone, playing: game !== null || gameLoading, hovered: nudgeHovered, visibleMs: nudgeVisibleMs }
+    const state = { seen: nudgeDone, playing: vm.busy, hovered: nudgeHovered, visibleMs: nudgeVisibleMs }
     if (!shouldNudge(state, event)) return
     nudgeDone = true
     window.clearInterval(nudgeTimer)
@@ -801,7 +965,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     const boxes: Element[] = look ? (cardEl ? [cardEl] : []) : [searchRow]
     const result = look ? gameLayer.querySelector('.nn-result:not([hidden])') : null
     if (result) boxes.push(...(result.classList.contains('nn-result--end') ? [result] : Array.from(result.children)))
+    measureAxes()
     reserved = boxes.map(rel)
+    reservedAll = [...reserved, zRect, edgeXRect, edgeYRect]
     markDirty()
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
@@ -837,10 +1003,13 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   list.addEventListener('focusout', onListBlur)
   list.addEventListener('click', onListClick)
   nudgePlay.addEventListener('click', onNudgeClick)
+  opts.flattenButton?.addEventListener('click', onFlattenClick)
+  syncFlattenButton()
   const fontsReady = document.fonts?.ready
   fontsReady?.then(() => {
     if (!disposed) {
       measureLabels()
+      measureAxes()
       markDirty()
     }
   })
@@ -888,25 +1057,34 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   async function startGame(): Promise<void> {
-    if (game || gameLoading || disposed) return
-    gameLoading = true
+    if (game || vm.gameLoading || disposed) return
+    vm.beginGameLoad()
     // Playing once is the point of the nudge; it never shows (again) after that.
     markNudgeSeen()
     endNudge()
     status.textContent = 'Loading Nearest Neighbour…'
+    syncFlattenButton()
     let mod: typeof import('../games/nn/game')
     try {
       mod = await import('../games/nn/game')
     } catch {
-      gameLoading = false
+      vm.gameLoadFailed()
+      syncFlattenButton()
       status.textContent = 'The game could not load. Try again in a moment.'
       return
     }
-    gameLoading = false
-    if (disposed || game) return
+    if (disposed || game) {
+      vm.gameLoadFailed()
+      syncFlattenButton()
+      return
+    }
     panel.close()
     armed = -1
     cancelGrace()
+    // The game plays on the flat 2D map (clean guesses, no hidden or foreshortened dots); leaving restores the depth.
+    vm.gameStarted()
+    touch()
+    markDirty()
     input.value = ''
     runSearch('')
     hovered = -1
@@ -924,6 +1102,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       exit: exitGame,
       seed: Math.floor(Math.random() * 2 ** 32),
     })
+    syncFlattenButton()
     game.focus()
   }
 
@@ -941,8 +1120,9 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     input.value = ''
     hovered = -1
     runSearch('')
-    target.yaw = 0
-    target.pitch = 0
+    vm.gameEnded()
+    touch()
+    syncFlattenButton()
     measure()
     status.textContent = 'Left Nearest Neighbour.'
     if (hadFocus) input.focus({ preventScroll: true })
@@ -969,6 +1149,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       input.select()
     },
     startGame,
+    setFlat(flat: boolean): boolean {
+      if (!vm.busy) setMode(!flat)
+      return !vm.is3D
+    },
     dispose(): void {
       if (disposed) return
       disposed = true
@@ -980,6 +1164,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       window.clearTimeout(idleTimer)
       window.clearInterval(nudgeTimer)
       nudgePlay.removeEventListener('click', onNudgeClick)
+      opts.flattenButton?.removeEventListener('click', onFlattenClick)
       ro?.disconnect()
       io?.disconnect()
       input.removeEventListener('input', onInput)

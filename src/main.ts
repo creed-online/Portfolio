@@ -95,7 +95,7 @@ function ensureFigure(): Promise<FigureHandle | null> {
     const host = document.querySelector<HTMLElement>('#figure-1')
     if (!host) return null
     const [{ mountFigure }, data] = await Promise.all([import('./figure'), embeddedData])
-    return mountFigure(host, data)
+    return mountFigure(host, data, { flattenButton: document.querySelector<HTMLButtonElement>('[data-flatten-3d]') })
   })().catch((err: unknown) => {
     console.error(err)
     figurePromise = null // let a later attempt retry
