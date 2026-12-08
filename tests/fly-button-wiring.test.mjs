@@ -26,4 +26,11 @@ describe('header Fly through wiring', () => {
     expect(click).toMatch(/if \(flight && !reduced\)[\s\S]*flight\.auto = true/)
     expect(click).toContain('vm.busy')
   })
+  it('Escape and arrows are routed through ownsFlightKey with the header button as a figure control', () => {
+    expect(fig).toContain('ownsFlightKey(e.target, document.body, root, [opts.flyButton])')
+  })
+  it('a click during the exit animation drops the old flight before starting over', () => {
+    const start = fig.slice(fig.indexOf('function startFlight'), fig.indexOf('function removeSearchForFlight'))
+    expect(start).toMatch(/if \(flight\?\.exiting\) \{[\s\S]*?flight = null[\s\S]*?view\.setFlight\(null\)/)
+  })
 })

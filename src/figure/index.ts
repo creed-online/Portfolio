@@ -22,6 +22,7 @@ import {
   copyPose,
   FLY_LABEL,
   tourButton,
+  ownsFlightKey,
   tourStart,
   flightPose,
   legDone,
@@ -782,8 +783,10 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (!b) return
     const st = tourButton(view.kind === 'webgl', vm.busy, !!flight && !flight.exiting)
     b.hidden = st.hidden
-    if (b.textContent !== st.label) b.textContent = st.label
-    b.setAttribute('aria-pressed', String(st.pressed))
+    // The plane icon sits in an aria-hidden span; only the words change (and are the button's name).
+    const label = b.querySelector<HTMLElement>('[data-fly-label]') ?? b
+    if (label.textContent !== st.label) label.textContent = st.label
+    b.classList.toggle('is-flying', st.label !== FLY_LABEL)
     if (st.disabled) {
       b.setAttribute('aria-disabled', 'true')
       b.title = BUSY_TITLE
@@ -1245,7 +1248,11 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (disposed || i < 0 || !canFly(view.kind === 'webgl', vm.busy)) return
     const path = buildPath(items, i)
     if (path.length < 2) return
-    if (flight) exitFlight(true)
+    if (flight?.exiting) {
+      // Still easing out of the last flight (e.g. a quick double click): drop it before starting over.
+      flight = null
+      view.setFlight(null)
+    } else if (flight) exitFlight(true)
     panel.close()
     armed = -1
     cancelGrace()
@@ -1360,8 +1367,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function onFlightKey(e: KeyboardEvent): void {
     // Only while focus is in the figure or on the page body, so the rest of the page keeps its keys.
-    const tgt = e.target as Node | null
-    if (tgt && tgt !== document.body && !root.contains(tgt)) return
+    if (!ownsFlightKey(e.target, document.body, root, [opts.flyButton])) return
     if (e.key === 'Escape') {
       e.preventDefault()
       exitFlight()
