@@ -174,6 +174,34 @@ async function mountAttentionLazy(): Promise<void> {
   mod.mountAttention(att, { titles, dot: (id) => figureHandle?.screenPoint(id) ?? null })
 }
 
+/** Peer review: nothing loads until the section is near the viewport. */
+function watchReviews(): void {
+  const host = document.querySelector<HTMLElement>('[data-reviews]')
+  if (!host) return
+  const mount = async () => {
+    const m = await import('./reviews')
+    if (import.meta.env.DEV && location.search.includes('reviews-mock')) {
+      // Dev only: this branch is removed from production builds.
+      const { mockFetch } = await import('./reviews/mock')
+      m.mountReviews(host, { config: { url: 'http://mock.local', anonKey: 'mock' }, fetch: mockFetch })
+      return
+    }
+    m.mountReviews(host)
+  }
+  const go = () => void mount().catch((err: unknown) => console.warn(err))
+  if (typeof IntersectionObserver === 'undefined') return whenIdle(go)
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect()
+        go()
+      }
+    },
+    { rootMargin: '600px 0px' },
+  )
+  io.observe(host)
+}
+
 /** Runs after first paint, when the browser has a quiet moment (or after 1.5 s at the latest). */
 function whenIdle(fn: () => void): void {
   const run = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 200))
@@ -203,6 +231,7 @@ function boot(): void {
   const footerInner = document.querySelector<HTMLElement>('.contact__inner')
   if (footerInner) mountPrint(footerInner, () => embeddedData.then((d) => d.items), toast)
   mountReveal()
+  watchReviews()
   mountAttentionLazy().catch((err: unknown) => console.warn(err))
   whenIdle(() => import('./paper').then((m) => m.mountPaper()).catch((err: unknown) => console.warn(err)))
 

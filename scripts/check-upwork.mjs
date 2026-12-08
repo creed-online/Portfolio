@@ -52,6 +52,8 @@ export function checkUpworkDir(dir) {
       else if (/\.(html|js|css|json|txt|xml|svg|pdf|webmanifest)$/i.test(e.name)) {
         const text = searchableText(readFileSync(p), p)
         for (const re of PATTERNS) if (re.test(text)) problems.push(`${p}: ${re.source}`)
+        // The reviews section is read-only here: all of its LinkedIn code must have been compiled out.
+        if (/(^|[\\/])reviews-[^\\/]*\.js$/.test(p) && /linkedin/i.test(text)) problems.push(`${p}: the reviews chunk still mentions LinkedIn`)
       }
     }
   }
