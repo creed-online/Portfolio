@@ -78,7 +78,10 @@ describe('Fig. 1 axis labels and button a11y', () => {
   it('uses aria-disabled with a title instead of disabled, and no aria-pressed', () => {
     expect(idx).toContain("setAttribute('aria-disabled', 'true')")
     expect(idx).not.toContain('b.disabled')
-    expect(idx).not.toContain("b.setAttribute('aria-pressed'") // the flatten button; the fly-through auto toggle is separate
+    // the flatten button is a plain action (the fly-through toggles, which do use aria-pressed, are separate)
+    const flatten = idx.slice(idx.indexOf('function syncFlattenButton'), idx.indexOf('function setMode'))
+    expect(flatten).toContain('opts.flattenButton')
+    expect(flatten).not.toContain('aria-pressed')
     expect(read('src/figure/mode.ts')).toContain('Finish the game to change the view')
   })
   it('places the UMAP-3 label without reading layout every frame', () => {

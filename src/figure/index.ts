@@ -21,6 +21,9 @@ import {
   canFly,
   copyPose,
   FLY_LABEL,
+  tourButton,
+  ownsFlightKey,
+  tourStart,
   flightPose,
   legDone,
   pathStops,
@@ -83,6 +86,8 @@ export interface FigureOptions {
    * step with the mode and hides it when it falls back to the 2D SVG scatter.
    */
   flattenButton?: HTMLButtonElement | null
+  /** The header "Fly through" button: starts a guided tour from the first project. */
+  flyButton?: HTMLButtonElement | null
   /** The figure's <figcaption>: becomes "Fig. 1b. You, embedded. Nearest: ..." while a sentence is placed. */
   caption?: HTMLElement | null
 }
@@ -773,7 +778,44 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   }
 
   // ---------- 3D / flat ----------
+  function syncFlyButton(): void {
+    const b = opts.flyButton
+    if (!b) return
+    const st = tourButton(view.kind === 'webgl', vm.busy, !!flight && !flight.exiting)
+    b.hidden = st.hidden
+    // The plane icon sits in an aria-hidden span; only the words change (and are the button's name).
+    const label = b.querySelector<HTMLElement>('[data-fly-label]') ?? b
+    if (label.textContent !== st.label) label.textContent = st.label
+    b.classList.toggle('is-flying', st.label !== FLY_LABEL)
+    if (st.disabled) {
+      b.setAttribute('aria-disabled', 'true')
+      b.title = BUSY_TITLE
+    } else {
+      b.removeAttribute('aria-disabled')
+      b.removeAttribute('title')
+    }
+  }
+
+  function onFlyClick(): void {
+    if (flight && !flight.exiting) {
+      exitFlight()
+      status.textContent = 'Left the fly-through.'
+      return
+    }
+    if (vm.busy) {
+      status.textContent = BUSY_TITLE + '.'
+      return
+    }
+    startFlight(tourStart(items))
+    if (flight && !reduced) {
+      // From the header it is a tour: advance on its own (the bar's auto button pauses it).
+      flight.auto = true
+      renderStop()
+    }
+  }
+
   function syncFlattenButton(): void {
+    syncFlyButton()
     const b = opts.flattenButton
     if (!b) return
     const st = vm.button()
@@ -1206,7 +1248,11 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     if (disposed || i < 0 || !canFly(view.kind === 'webgl', vm.busy)) return
     const path = buildPath(items, i)
     if (path.length < 2) return
-    if (flight) exitFlight(true)
+    if (flight?.exiting) {
+      // Still easing out of the last flight (e.g. a quick double click): drop it before starting over.
+      flight = null
+      view.setFlight(null)
+    } else if (flight) exitFlight(true)
     panel.close()
     armed = -1
     cancelGrace()
@@ -1226,6 +1272,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     touch()
     visitFocus(items[i].id)
     renderStop()
+    syncFlyButton()
     markDirty()
   }
 
@@ -1264,6 +1311,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
     flightEl.hidden = true
     root.classList.remove('is-flying')
     measureFlight()
+    queueMicrotask(syncFlyButton)
     if (instant || reduced || view.kind !== 'webgl') {
       flight = null
       view.setFlight(null)
@@ -1319,8 +1367,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
 
   function onFlightKey(e: KeyboardEvent): void {
     // Only while focus is in the figure or on the page body, so the rest of the page keeps its keys.
-    const tgt = e.target as Node | null
-    if (tgt && tgt !== document.body && !root.contains(tgt)) return
+    if (!ownsFlightKey(e.target, document.body, root, [opts.flyButton])) return
     if (e.key === 'Escape') {
       e.preventDefault()
       exitFlight()
@@ -1618,6 +1665,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
   flightEl.addEventListener('click', onFlightClick)
   youRemove.addEventListener('click', removeYou)
   opts.flattenButton?.addEventListener('click', onFlattenClick)
+  opts.flyButton?.addEventListener('click', onFlyClick)
   syncFlattenButton()
   flyButtons.forEach((b) => (b.hidden = view.kind !== 'webgl'))
   const fontsReady = document.fonts?.ready
@@ -1801,6 +1849,7 @@ export function mountFigure(el: HTMLElement, data: EmbeddedData, opts: FigureOpt
       embedSeq++
       if (you) setCaption(null)
       opts.flattenButton?.removeEventListener('click', onFlattenClick)
+      opts.flyButton?.removeEventListener('click', onFlyClick)
       ro?.disconnect()
       io?.disconnect()
       input.removeEventListener('input', onInput)
