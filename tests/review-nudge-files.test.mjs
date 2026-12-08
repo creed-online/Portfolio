@@ -22,12 +22,12 @@ describe('review nudge wiring', () => {
     expect(nudge).not.toContain('.focus(')
     expect(nudge).not.toContain('aria-modal')
     expect(nudge).not.toContain('innerHTML')
-    expect(nudge).toContain("e.key === 'Escape'")
+    expect(nudge).toContain('escapeDismisses(e.key, e.defaultPrevented')
     expect(nudge).toContain("x.setAttribute('aria-label', 'Close')")
   })
   it('only counts down while the tab is visible', () => {
     expect(nudge).toContain("addEventListener('visibilitychange'")
-    expect(nudge).toMatch(/if \(timer \|\| document\.hidden\) return/)
+    expect(nudge).toMatch(/if \(done \|\| timer \|\| document\.hidden\) return/) // behaviour: review-nudge-dom.test.ts
   })
 })
 

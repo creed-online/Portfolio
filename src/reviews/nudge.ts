@@ -27,6 +27,14 @@ export function shouldNudge(s: NudgeState): boolean {
   return s.lastShown === null || !Number.isFinite(s.lastShown) || s.now - s.lastShown >= NUDGE_SNOOZE_MS
 }
 
+/**
+ * Whether an Escape key press should dismiss the card: not when another part of the page already
+ * handled it (fly-through, panel, search, attention threads), and only with focus in the card or nowhere.
+ */
+export function escapeDismisses(key: string, defaultPrevented: boolean, focusInCard: boolean, focusOnBody: boolean): boolean {
+  return key === 'Escape' && !defaultPrevented && (focusInCard || focusOnBody)
+}
+
 /** The stored timestamp, or null when missing or junk. */
 export function readLastShown(raw: string | null): number | null {
   if (raw === null) return null
@@ -83,6 +91,8 @@ export function mountNudge(opts: NudgeOptions): () => void {
 
   let card: HTMLElement | null = null
   let timer = 0
+  // Once shown (or ruled out) in this page view it never comes back, even if storage is unavailable.
+  let done = false
 
   const state = (): NudgeState => ({
     upwork: opts.upwork,
@@ -94,7 +104,9 @@ export function mountNudge(opts: NudgeOptions): () => void {
   })
 
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && card) close(true)
+    if (!card) return
+    const active = document.activeElement
+    if (escapeDismisses(e.key, e.defaultPrevented, !!active && card.contains(active), !active || active === document.body)) close(true)
   }
 
   function close(remember: boolean): void {
@@ -110,13 +122,16 @@ export function mountNudge(opts: NudgeOptions): () => void {
   }
 
   function show(): void {
-    if (card || !shouldNudge(state())) return
+    timer = 0
+    if (done || card) return
+    done = true
+    document.removeEventListener('visibilitychange', onVisibility)
+    if (!shouldNudge(state())) return
     // Counts as shown even if they ignore it: one ask per visit window, not one per page load.
     safeSet(storage, NUDGE_KEY, String(Date.now()))
     const c = document.createElement('aside')
     c.className = 'nudge'
     c.setAttribute('aria-label', 'Review request')
-    c.setAttribute('aria-live', 'polite')
     const label = document.createElement('p')
     label.className = 'nudge__label'
     label.textContent = 'Peer review'
@@ -157,10 +172,10 @@ export function mountNudge(opts: NudgeOptions): () => void {
 
   // Start counting only while the tab is visible, so a background tab doesn't pop it unseen.
   const arm = (): void => {
-    if (timer || document.hidden) return
+    if (done || timer || document.hidden) return
     timer = window.setTimeout(show, opts.delayMs ?? NUDGE_DELAY_MS)
   }
-  const onVisibility = (): void => {
+  function onVisibility(): void {
     if (document.hidden && timer) {
       clearTimeout(timer)
       timer = 0
