@@ -4,7 +4,7 @@ import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
 import './style.css'
-import { CONTACT, DATA_URL, PORTRAIT_FALLBACK } from './config'
+import { CONTACT, DATA_URL, IS_UPWORK, PORTRAIT_FALLBACK } from './config'
 import { loadEmbeddedData, type EmbeddedData } from './data/projects'
 import { contactLinks, renderContact } from './ui/contact'
 import { initDenoiseHook } from './games/denoise/hook'
@@ -174,6 +174,27 @@ async function mountAttentionLazy(): Promise<void> {
   mod.mountAttention(att, { titles, dot: (id) => figureHandle?.screenPoint(id) ?? null })
 }
 
+/** "Worked with Varun?" card, 10 s into a visit (src/reviews/nudge.ts decides when it stays away). */
+function mountReviewNudge(): void {
+  const host = document.getElementById('reviews')
+  if (!host || IS_UPWORK) return
+  Promise.all([import('./reviews/nudge'), import('./reviews')])
+    .then(([n, rev]) => {
+      n.mountNudge({
+        upwork: IS_UPWORK,
+        // Supabase is set up for the live site; if it ever isn't, "Write a review" lands on "Reviews open soon".
+        configured: true,
+        sentKey: rev.SENT_KEY,
+        onWrite: () => {
+          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+          host.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+          rev.openReviewForm()
+        },
+      })
+    })
+    .catch((err: unknown) => console.warn(err))
+}
+
 /** Peer review: nothing loads until the section is near the viewport. */
 function watchReviews(): void {
   const host = document.querySelector<HTMLElement>('[data-reviews]')
@@ -232,6 +253,7 @@ function boot(): void {
   if (footerInner) mountPrint(footerInner, () => embeddedData.then((d) => d.items), toast)
   mountReveal()
   watchReviews()
+  whenIdle(mountReviewNudge)
   mountAttentionLazy().catch((err: unknown) => console.warn(err))
   whenIdle(() => import('./paper').then((m) => m.mountPaper()).catch((err: unknown) => console.warn(err)))
 

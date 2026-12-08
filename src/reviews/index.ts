@@ -23,6 +23,16 @@ import {
 
 export const SENT_KEY = 'peer-review-sent'
 
+// Lets the review nudge open the form, even before the section has mounted (it mounts on scroll).
+let openForm: (() => void) | null = null
+let pendingOpen = false
+
+/** Opens the review form (now, or as soon as it mounts) and focuses its first field. */
+export function openReviewForm(): void {
+  if (openForm) openForm()
+  else pendingOpen = true
+}
+
 export interface MountOptions {
   /** Defaults to the Vite env values. `null` means not configured. */
   config?: ReviewsConfig | null
@@ -360,6 +370,14 @@ function mountForm(write: HTMLElement, cfg: ReviewsConfig, f: FetchLike, storage
     toggle.setAttribute('aria-expanded', String(open))
     if (open) (parts.fields.name as HTMLElement).focus()
   })
+  openForm = () => {
+    if (parts.form.hidden) toggle.click()
+    else (parts.fields.name as HTMLElement).focus()
+  }
+  if (pendingOpen) {
+    pendingOpen = false
+    openForm()
+  }
 
   let busy = false
   const succeed = () => {
