@@ -14,9 +14,9 @@ import {
   slugFromSearch,
   stripParams,
 } from '../src/analytics/model'
-import { mountReaderCount, startAnalytics, type Env } from '../src/analytics'
+import { mountReaderCount, startAnalytics, trackClicks, type Env } from '../src/analytics'
 
-type TestEnv = Env & { sent: string[]; urls: string[]; flag: string | null }
+type TestEnv = Env & { sent: string[]; urls: string[]; flag: string | null; pending: (() => void)[] }
 const env = (o: Partial<TestEnv> = {}): TestEnv => {
   const e: TestEnv = {
     hostname: 'varunkumarsaxena.tech',
@@ -27,8 +27,11 @@ const env = (o: Partial<TestEnv> = {}): TestEnv => {
     referrer: 'https://example.com/',
     width: 1440,
     webdriver: false,
-    prerender: false,
     flag: null as string | null,
+    pending: [] as (() => void)[],
+    whenCounting(cb: () => void) {
+      cb()
+    },
     sent: [] as string[],
     urls: [] as string[],
     getFlag(): string | null {
@@ -97,13 +100,12 @@ describe('slugs and query handling', () => {
 })
 
 describe('skip conditions', () => {
-  const base = { hostname: 'varunkumarsaxena.tech', webdriver: false, prerender: false, skipFlag: null }
+  const base = { hostname: 'varunkumarsaxena.tech', webdriver: false, skipFlag: null }
   it('counts a normal visit', () => expect(skipReason(base)).toBeNull())
   it.each([
     [{ hostname: 'localhost' }, 'localhost'],
     [{ hostname: '127.0.0.1' }, 'localhost'],
     [{ webdriver: true }, 'webdriver'],
-    [{ prerender: true }, 'prerender'],
     [{ skipFlag: 't' }, 'skipgc'],
   ])('skips %j', (o, why) => expect(skipReason({ ...base, ...o })).toBe(why))
   it('ignores other skipgc values', () => expect(skipReason({ ...base, skipFlag: 'f' })).toBeNull())
@@ -125,7 +127,7 @@ describe('startAnalytics', () => {
     expect(e.sent).toEqual([])
   })
   it('sends nothing for bots, prerender, the skip flag or an empty code', () => {
-    for (const o of [{ webdriver: true }, { prerender: true }, { flag: 't' }]) {
+    for (const o of [{ webdriver: true }, { flag: 't' }]) {
       const e = env(o)
       startAnalytics(e, 'varunnn')
       expect(e.sent).toEqual([])
@@ -133,6 +135,25 @@ describe('startAnalytics', () => {
     const e = env()
     startAnalytics(e, '')
     expect(e.sent).toEqual([])
+  })
+  it('waits for a prerender or hidden tab to become active, then counts exactly once', () => {
+    const e = env({
+      whenCounting(cb) {
+        e.pending.push(cb)
+      },
+    })
+    startAnalytics(e, 'varunnn')
+    expect(e.sent).toEqual([])
+    expect(e.pending).toHaveLength(1)
+    e.pending[0]()
+    e.pending[0]() // a repeated activation must not count twice
+    expect(e.sent).toHaveLength(1)
+  })
+  it('strips ?notrack and ?r together in one replaceUrl', () => {
+    const e = env({ search: '?notrack&r=acme&x=1', hash: '#a' })
+    startAnalytics(e, 'varunnn')
+    expect(e.urls).toEqual(['/?x=1#a'])
+    expect(e.flag).toBe('t')
   })
   it('?notrack sets the flag, strips itself and sends nothing', () => {
     const e = env({ search: '?notrack' })
@@ -233,6 +254,53 @@ describe('mountReaderCount', () => {
     vi.stubGlobal('fetch', spy)
     await mountReaderCount(fakeEl().el, env(), '', 50)
     expect(spy).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('trackClicks', () => {
+  type Handler = (e: unknown) => void
+  const fakeDoc = () => {
+    const handlers: Handler[] = []
+    const doc = { addEventListener: (_t: string, h: Handler) => handlers.push(h) }
+    return { doc: doc as unknown as Document, handlers }
+  }
+  // Minimal stand-in for Element (instanceof Element is stubbed below).
+  class FakeEl {
+    found: Record<string, { attr?: string; data?: string } | null>
+    constructor(found: Record<string, { attr?: string; data?: string } | null>) {
+      this.found = found
+    }
+    closest(sel: string) {
+      const hit = this.found[sel]
+      if (!hit) return null
+      return { getAttribute: () => hit.attr ?? null, dataset: { projectId: hit.data } }
+    }
+  }
+  const click = (h: Handler, found: ConstructorParameters<typeof FakeEl>[0]) => h({ target: new FakeEl(found) })
+  const active = (sent: string[]) => ({ active: true, event: (n: string) => void sent.push(n) })
+
+  it('adds no listener in inactive mode', () => {
+    vi.stubGlobal('Element', FakeEl)
+    const { doc, handlers } = fakeDoc()
+    trackClicks(doc, { active: false, event() {} })
+    expect(handlers).toHaveLength(0)
+    vi.unstubAllGlobals()
+  })
+  it('names clicks, data-track first, then project id, then the resume href', () => {
+    vi.stubGlobal('Element', FakeEl)
+    const sent: string[] = []
+    const { doc, handlers } = fakeDoc()
+    trackClicks(doc, active(sent))
+    expect(handlers).toHaveLength(1)
+    const h = handlers[0]
+    click(h, { '[data-track]': { attr: 'write-review' }, '[data-project-id]': { data: 'argoes' }, a: { attr: '/Resume.pdf' } })
+    click(h, { '[data-project-id]': { data: 'argoes' }, a: { attr: '/Resume.pdf' } })
+    click(h, { a: { attr: '/Resume.pdf' } })
+    click(h, { a: { attr: '#work' } }) // not tracked
+    click(h, {}) // not inside anything
+    h({ target: {} }) // not an Element
+    expect(sent).toEqual(['click-write-review', 'click-project-argoes', 'click-resume'])
     vi.unstubAllGlobals()
   })
 })

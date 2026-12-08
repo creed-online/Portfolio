@@ -49,7 +49,6 @@ export function stripParams(search: string, keys: readonly string[]): string {
 export interface SkipEnv {
   hostname: string
   webdriver: boolean
-  prerender: boolean
   /** localStorage['skipgc'] */
   skipFlag: string | null
 }
@@ -58,7 +57,6 @@ export interface SkipEnv {
 export function skipReason(e: SkipEnv): string | null {
   if (e.hostname === 'localhost' || e.hostname === '127.0.0.1' || e.hostname === '[::1]') return 'localhost'
   if (e.webdriver) return 'webdriver'
-  if (e.prerender) return 'prerender'
   if (e.skipFlag === 't') return 'skipgc'
   return null
 }

@@ -18,7 +18,9 @@ describe('analytics wiring', () => {
     expect(config).toContain('export const COUNTER_MIN = 50')
   })
   it('main.ts mounts it lazily, at idle, with a dynamic import', () => {
-    expect(main).toContain('whenIdle(mountAnalytics)')
+    expect(main).toContain('mountAnalytics()')
+    expect(main).toContain('whenIdle(mountReaderCount)')
+    expect(main).toMatch(/requestAnimationFrame\(\(\) =>\s+setTimeout/)
     expect(main).toContain("import('./analytics')")
     expect(main).not.toMatch(/^import .* from '\.\/analytics'/m)
   })
@@ -35,7 +37,8 @@ describe('analytics wiring', () => {
     expect(idx).toContain('new Image()')
   })
   it('the masthead count is hidden by default and replaces nothing for no-JS readers', () => {
-    expect(html).toMatch(/Vol\. 01 — Portfolio<span class="masthead__count" data-reader-count role="img" hidden>/)
+    expect(html).toMatch(/<span class="masthead__count" data-reader-count role="img" hidden>/)
+    expect(html.indexOf('data-reader-count')).toBeGreaterThan(html.indexOf('</ul>'))
     expect(css).toMatch(/\.masthead__count\[hidden\] \{\s+display: none;/)
     expect(css).toContain('var(--infrared)')
   })

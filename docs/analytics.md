@@ -10,7 +10,7 @@ analytics and the count off. `COUNTER_MIN` (50) is the count below which nothing
 2. In the dashboard, open Settings and turn on **Allow adding visitor counts on your website**. Without it the masthead count stays hidden.
 3. Send the site code to whoever maintains the site (already set to `varunnn`; change `GOATCOUNTER` if it ever differs).
 4. Open the site once with `?notrack` on each of your devices and browsers (for example `https://varunkumarsaxena.tech/?notrack`). This sets `localStorage['skipgc'] = 't'`, so your own visits are not counted. Clearing site data undoes it.
-5. Send links to prospects as `varunkumarsaxena.tech/?r=acme-rahul` (letters, digits and dashes, up to 40 characters). The slug is sent to GoatCounter as the campaign, then removed from the address bar so a re-shared link does not keep attributing visits.
+5. Send links to prospects as `varunkumarsaxena.tech/?r=acme-01` (letters, digits and dashes, up to 40 characters). Use the company or a code (`acme`, `acme-01`); do not put people's names in slugs. The slug is sent to GoatCounter as the campaign, then removed from the address bar so a re-shared link does not keep attributing visits.
 
 ## Where to look in GoatCounter
 - Prospect links: the **Campaigns** widget (name = the slug); the slug is also sent as `ref`, so check **Referrers** too.

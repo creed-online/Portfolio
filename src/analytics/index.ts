@@ -25,7 +25,11 @@ export interface Env {
   referrer: string
   width: number
   webdriver: boolean
-  prerender: boolean
+  /**
+   * Runs cb once the page is really being looked at: right away, or after a prerender is activated
+   * (prerenderingchange) or a background tab becomes visible. Mirrors count.js.
+   */
+  whenCounting(cb: () => void): void
   getFlag(): string | null
   setFlag(): void
   /** Fires a GET at the url (sendBeacon, else an Image). */
@@ -50,7 +54,18 @@ export function browserEnv(): Env {
     referrer: document.referrer,
     width: window.screen?.width ?? window.innerWidth,
     webdriver: navigator.webdriver === true,
-    prerender: (document as Document & { prerendering?: boolean }).prerendering === true || (document.visibilityState as string) === 'prerender',
+    whenCounting(cb) {
+      const d = document as Document & { prerendering?: boolean }
+      if (d.prerendering) d.addEventListener('prerenderingchange', () => this.whenCounting(cb), { once: true })
+      else if (d.visibilityState === 'hidden') {
+        const on = () => {
+          if (d.visibilityState !== 'visible') return
+          d.removeEventListener('visibilitychange', on)
+          cb()
+        }
+        d.addEventListener('visibilitychange', on)
+      } else cb()
+    },
     getFlag: () => store()?.getItem('skipgc') ?? null,
     setFlag: () => store()?.setItem('skipgc', 't'),
     send(url) {
@@ -73,17 +88,22 @@ export interface Analytics {
  */
 export function startAnalytics(env: Env = browserEnv(), code: string = GOATCOUNTER): Analytics {
   const off: Analytics = { event() {}, active: false }
+  // Strip ?r= and ?notrack in one go, so a copied link keeps neither (?r= would keep attributing visits).
+  const strip = ['r', 'notrack'].filter((k) => new URLSearchParams(env.search).has(k))
+  if (strip.length) env.replaceUrl(env.pathname + stripParams(env.search, strip) + env.hash)
   if (hasNotrack(env.search)) {
     env.setFlag()
-    env.replaceUrl(env.pathname + stripParams(env.search, ['notrack']) + env.hash)
     return off
   }
   const slug = slugFromSearch(env.search)
-  // Strip ?r= so a copied link does not keep attributing visits to the prospect.
-  if (env.search && new URLSearchParams(env.search).has('r')) env.replaceUrl(env.pathname + stripParams(env.search, ['r']) + env.hash)
-  const reason = skipReason({ hostname: env.hostname, webdriver: env.webdriver, prerender: env.prerender, skipFlag: env.getFlag() })
+  const reason = skipReason({ hostname: env.hostname, webdriver: env.webdriver, skipFlag: env.getFlag() })
   if (reason || !buildCountUrl(code, { path: '/' })) return off
-  env.send(buildCountUrl(code, { path: env.pathname, title: env.title, referrer: env.referrer, width: env.width, campaign: slug }))
+  let counted = false
+  env.whenCounting(() => {
+    if (counted) return // exactly one pageview per load
+    counted = true
+    env.send(buildCountUrl(code, { path: env.pathname, title: env.title, referrer: env.referrer, width: env.width, campaign: slug }))
+  })
   return {
     active: true,
     event: (name) => env.send(buildCountUrl(code, { path: name, title: env.title, event: true, width: env.width })),
@@ -118,7 +138,7 @@ export async function mountReaderCount(el: HTMLElement, env: Env = browserEnv(),
   let data: unknown = fake
   if (fake === undefined) {
     const url = counterUrl(code)
-    if (!url || skipReason({ hostname: env.hostname, webdriver: false, prerender: false, skipFlag: null })) return
+    if (!url || skipReason({ hostname: env.hostname, webdriver: false, skipFlag: null })) return
     const ctl = new AbortController()
     const timer = setTimeout(() => ctl.abort(), 5000)
     try {
