@@ -10,6 +10,13 @@ import '@fontsource/ibm-plex-mono/400.css'
 import '../tokens.css'
 import './papers.css'
 import { readingMinutes } from './logic.ts'
+import { startAnalytics, trackClicks } from '../analytics'
+
+try {
+  trackClicks(document, startAnalytics()) // GoatCounter pageview for this paper page
+} catch (err) {
+  console.warn(err) // analytics must never stop the page from rendering
+}
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 

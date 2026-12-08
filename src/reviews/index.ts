@@ -353,6 +353,7 @@ function mountForm(write: HTMLElement, cfg: ReviewsConfig, f: FetchLike, storage
   // The form, collapsed behind a button.
   const toggle = el('button', 'play-nn reviews__open', 'Write a report')
   toggle.type = 'button'
+  toggle.setAttribute('data-track', 'write-review')
   toggle.setAttribute('aria-expanded', 'false')
   toggle.setAttribute('aria-controls', 'review-form')
   const parts = buildForm()

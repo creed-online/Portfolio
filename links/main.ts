@@ -9,6 +9,13 @@ import './links.css'
 import { PORTRAIT_FALLBACK } from '../src/config'
 import { INFOTREE } from '../src/infotree/data'
 import { renderVertical, wireHighlight } from '../src/infotree/render'
+import { startAnalytics, trackClicks } from '../src/analytics'
+
+try {
+  trackClicks(document, startAnalytics()) // GoatCounter pageview for /links
+} catch (err) {
+  console.warn(err) // analytics must never stop the page from rendering
+}
 
 const base = import.meta.env.BASE_URL
 

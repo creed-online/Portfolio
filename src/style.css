@@ -127,10 +127,34 @@ a:hover {
   margin: 0;
   padding: 22px 0 14px;
 }
+/* Reader count: the right end of the nav row. Hidden until known; the nav list gives up the room, so the row never changes height. */
+.masthead__count {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.masthead__count[hidden] {
+  display: none;
+}
+/* The phone nav is a sideways scroller with no spare room. */
+@media (max-width: 479px) {
+  .masthead__count {
+    display: none;
+  }
+}
+.masthead__dot {
+  color: var(--infrared);
+  font-size: 0.8em;
+}
 .masthead__nav {
+  display: flex;
+  align-items: center;
+  gap: 0 24px;
   border-top: 1px solid var(--rule);
 }
 .masthead__nav ul {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0 28px;

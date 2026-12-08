@@ -113,6 +113,23 @@ function ensureFigure(): Promise<FigureHandle | null> {
   return figurePromise
 }
 
+/** GoatCounter pageview and click events: right after first paint (rAF, then a task), through a lazy import. */
+function mountAnalytics(): void {
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      void import('./analytics')
+        .then((m) => m.trackClicks(document, m.startAnalytics()))
+        .catch((err: unknown) => console.warn(err))
+    }, 0),
+  )
+}
+
+/** The masthead reader count: idle, lazy, and silent on any failure. */
+function mountReaderCount(): void {
+  const count = document.querySelector<HTMLElement>('[data-reader-count]')
+  if (count) void import('./analytics').then((m) => m.mountReaderCount(count)).catch((err: unknown) => console.warn(err))
+}
+
 function watchLatent(): void {
   const section = document.querySelector<HTMLElement>('#latent')
   if (!section) return
@@ -254,6 +271,8 @@ function boot(): void {
   mountReveal()
   watchReviews()
   whenIdle(mountReviewNudge)
+  mountAnalytics()
+  whenIdle(mountReaderCount)
   mountAttentionLazy().catch((err: unknown) => console.warn(err))
   whenIdle(() => import('./paper').then((m) => m.mountPaper()).catch((err: unknown) => console.warn(err)))
 
