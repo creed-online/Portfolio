@@ -15,6 +15,7 @@ export const REVEAL_SELECTORS: readonly string[] = [
   '.about',
   '.infotree__head',
   '.infotree__tree',
+  '.reviews__body',
   '.contact__title',
   '.contact__links',
 ]
