@@ -204,6 +204,9 @@ describe('count parsing', () => {
     expect(readerLabel({ count: 'junk' }, 50)).toBeNull()
     expect(readerLabel({ count: '50' }, 50)).toEqual({ text: '50 readers', label: '50 readers so far' })
     expect(readerLabel({ count: '1,234' }, 50)).toEqual({ text: '1,234 readers', label: '1,234 readers so far' })
+    // always visible from the first reader, in the singular
+    expect(readerLabel({ count: '1' }, 1)).toEqual({ text: '1 reader', label: '1 reader so far' })
+    expect(readerLabel({ count: '0' }, 1)).toBeNull()
   })
   it('only honours fakecount on localhost', () => {
     expect(fakeCount('?fakecount=900', 'localhost')).toEqual({ count: '900' })

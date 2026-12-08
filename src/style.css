@@ -136,12 +136,7 @@ a:hover {
 .masthead__count[hidden] {
   display: none;
 }
-/* The phone nav is a sideways scroller with no spare room. */
-@media (max-width: 479px) {
-  .masthead__count {
-    display: none;
-  }
-}
+/* On phones the nav list scrolls sideways behind it; the count stays pinned at the right end. */
 .masthead__dot {
   color: var(--infrared);
   font-size: 0.8em;

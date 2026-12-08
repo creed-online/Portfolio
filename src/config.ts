@@ -54,4 +54,4 @@ export const DATA_URL = 'data/projects.embedded.json'
 export const GOATCOUNTER = 'varunnn'
 
 /** The masthead shows the reader count only from this many readers up. */
-export const COUNTER_MIN = 50
+export const COUNTER_MIN = 1
