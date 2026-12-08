@@ -6,6 +6,9 @@ import {
   byline,
   isBot,
   needsFold,
+  len,
+  reviewLinkAttrs,
+  reviewsMode,
   normalise,
   parseRow,
   parseRows,
@@ -27,7 +30,7 @@ const good: ReviewInput = {
   linkedin: 'https://www.linkedin.com/in/anita',
   website: '',
 }
-const cfg = { url: 'https://abc.supabase.co', anonKey: 'anon-key' }
+const cfg = { url: 'https://abc.supabase.co', anonKey: 'eyJ-anon-key' }
 
 describe('validate', () => {
   it('accepts a good report and an empty optional set', () => {
@@ -70,6 +73,54 @@ describe('validate', () => {
   })
 })
 
+describe('code point lengths (match SQL char_length)', () => {
+  it('len counts an emoji as one', () => {
+    expect(len('😀')).toBe(1)
+    expect('😀'.length).toBe(2)
+    expect(len('a😀b')).toBe(3)
+  })
+  it('limits apply to code points, not UTF-16 units', () => {
+    expect(validate({ ...good, name: '😀'.repeat(2) }).name).toBeUndefined()
+    expect(validate({ ...good, name: '😀'.repeat(80) }).name).toBeUndefined()
+    expect(validate({ ...good, name: '😀'.repeat(81) }).name).toBeDefined()
+    expect(validate({ ...good, role: '😀'.repeat(80) }).role).toBeUndefined()
+    expect(validate({ ...good, project: '😀'.repeat(120) }).project).toBeUndefined()
+    expect(validate({ ...good, body: '😀'.repeat(20) }).body).toBeUndefined()
+    expect(validate({ ...good, body: '😀'.repeat(19) }).body).toBeDefined()
+    expect(validate({ ...good, body: '😀'.repeat(1200) }).body).toBeUndefined()
+    expect(validate({ ...good, body: '😀'.repeat(1201) }).body).toBeDefined()
+  })
+  it('the fold threshold counts code points too', () => {
+    expect(needsFold('😀'.repeat(150))).toBe(false)
+  })
+})
+
+describe('profile links', () => {
+  it('reviewLinkAttrs sets a safe, nofollow rel', () => {
+    expect(reviewLinkAttrs('https://www.linkedin.com/in/a')).toEqual({
+      href: 'https://www.linkedin.com/in/a',
+      target: '_blank',
+      rel: 'noopener noreferrer nofollow ugc',
+    })
+  })
+  it('reviewLinkAttrs rejects anything else', () => {
+    for (const u of ['', 'javascript:alert(1)', 'http://www.linkedin.com/in/a', 'https://evil.com/', 'https://x.linkedin.com.evil.com/']) {
+      expect(reviewLinkAttrs(u)).toBeNull()
+    }
+  })
+})
+
+describe('reviewsMode', () => {
+  it('main build: form and links when configured', () => {
+    expect(reviewsMode(false, true)).toEqual({ form: true, links: true })
+    expect(reviewsMode(false, false)).toEqual({ form: false, links: true })
+  })
+  it('Upwork build: read-only, no form, no links', () => {
+    expect(reviewsMode(true, true)).toEqual({ form: false, links: false })
+    expect(reviewsMode(true, false)).toEqual({ form: false, links: false })
+  })
+})
+
 describe('normalise and isBot', () => {
   it('trims and collapses spaces, keeps body line breaks', () => {
     const n = normalise({ ...good, name: '  Anita   Rao ', body: 'a  b\r\n\r\n\r\n\r\nc' })
@@ -103,7 +154,7 @@ describe('parseRow(s)', () => {
   const row = { id: 'x1', created_at: '2026-01-02T00:00:00Z', name: 'A B', role: null, company: 'Co', project: 'P', rating: 4, body: 'Great to work with.', linkedin: null }
   it('accepts a good row and fills missing strings', () => {
     const r = parseRow(row)
-    expect(r).toMatchObject({ name: 'A B', role: '', company: 'Co', rating: 4, linkedin: '' })
+    expect(r).toMatchObject({ name: 'A B', role: '', company: 'Co', rating: 4, profile: '' })
   })
   it('rejects junk', () => {
     for (const bad of [null, undefined, 'x', 5, [], {}, { ...row, rating: 6 }, { ...row, rating: 0 }, { ...row, rating: '5' }, { ...row, rating: 2.5 }, { ...row, name: '' }, { ...row, name: 5 }, { ...row, body: '' }, { ...row, body: 'x'.repeat(5000) }, { ...row, created_at: 'nope' }]) {
@@ -111,8 +162,8 @@ describe('parseRow(s)', () => {
     }
   })
   it('drops a linkedin value that is not a profile link', () => {
-    expect(parseRow({ ...row, linkedin: 'javascript:alert(1)' })?.linkedin).toBe('')
-    expect(parseRow({ ...row, linkedin: 'https://www.linkedin.com/in/a' })?.linkedin).toBe('https://www.linkedin.com/in/a')
+    expect(parseRow({ ...row, linkedin: 'javascript:alert(1)' })?.profile).toBe('')
+    expect(parseRow({ ...row, linkedin: 'https://www.linkedin.com/in/a' })?.profile).toBe('https://www.linkedin.com/in/a')
   })
   it('keeps markup as plain text (rendering uses textContent)', () => {
     expect(parseRow({ ...row, name: '<img src=x onerror=1>' })?.name).toBe('<img src=x onerror=1>')
@@ -190,9 +241,9 @@ describe('api', () => {
     expect(calls[0].url).not.toContain('approved')
     expect(calls[0].init.method).toBe('GET')
     const h = calls[0].init.headers as Record<string, string>
-    expect(h.apikey).toBe('anon-key')
-    expect(h.Authorization).toBe('Bearer anon-key')
-    expect(headers(cfg).apikey).toBe('anon-key')
+    expect(h.apikey).toBe('eyJ-anon-key')
+    expect(h.Authorization).toBe('Bearer eyJ-anon-key')
+    expect(headers(cfg).apikey).toBe('eyJ-anon-key')
   })
   it('GET: parses rows and drops junk', async () => {
     const row = { id: '1', created_at: '2026-01-02T00:00:00Z', name: 'A B', role: '', company: '', project: 'P', rating: 5, body: 'Good.', linkedin: null }
@@ -210,7 +261,7 @@ describe('api', () => {
     expect(calls[0].url).toBe('https://abc.supabase.co/rest/v1/reviews')
     expect(calls[0].init.method).toBe('POST')
     const h = calls[0].init.headers as Record<string, string>
-    expect(h).toMatchObject({ apikey: 'anon-key', Authorization: 'Bearer anon-key', 'Content-Type': 'application/json', Prefer: 'return=minimal' })
+    expect(h).toMatchObject({ apikey: 'eyJ-anon-key', Authorization: 'Bearer eyJ-anon-key', 'Content-Type': 'application/json', Prefer: 'return=minimal' })
     expect(JSON.parse(calls[0].init.body as string)).toEqual(payload)
     expect(calls[0].init.body as string).not.toContain('approved')
   })
@@ -229,6 +280,33 @@ describe('api', () => {
     await expect(fetchReviews(cfg, hang, 20)).rejects.toThrow('timeout')
     expect(aborted).toBe(true)
     await expect(submitReview(cfg, toPayload(good), hang, 20)).rejects.toThrow('timeout')
+  })
+  it('times out when the body stalls after the headers arrive', async () => {
+    const stalled: FetchLike = async () => {
+      const res = new Response('[]', { status: 200 })
+      res.json = () => new Promise(() => {}) // never settles
+      return res
+    }
+    await expect(fetchReviews(cfg, stalled, 20)).rejects.toThrow('timeout')
+  })
+  it('legacy JWT key: apikey and Authorization Bearer', () => {
+    const jwt = { url: cfg.url, anonKey: 'eyJhbGciOi.payload.sig' }
+    expect(headers(jwt)).toEqual({ apikey: jwt.anonKey, Authorization: `Bearer ${jwt.anonKey}` })
+  })
+  it('publishable key: apikey only, no Authorization (it is not a JWT)', async () => {
+    const pub = { url: cfg.url, anonKey: 'sb_publishable_abc123' }
+    expect(headers(pub)).toEqual({ apikey: pub.anonKey })
+    const { f, calls } = fake(200, [])
+    await fetchReviews(pub, f)
+    const h = calls[0].init.headers as Record<string, string>
+    expect(h.apikey).toBe(pub.anonKey)
+    expect(h).not.toHaveProperty('Authorization')
+    const post = fake(201)
+    await submitReview(pub, toPayload(good), post.f)
+    const ph = post.calls[0].init.headers as Record<string, string>
+    expect(ph.apikey).toBe(pub.anonKey)
+    expect(ph).not.toHaveProperty('Authorization')
+    expect(ph.Prefer).toBe('return=minimal')
   })
   it('network errors propagate', async () => {
     const down: FetchLike = async () => {

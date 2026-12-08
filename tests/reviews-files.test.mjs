@@ -1,7 +1,9 @@
 // Reads files from disk (the SQL, the workflow, the page, the DOM module), so it is an .mjs test.
 import { describe, expect, it } from 'vitest'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { checkUpworkDir } from '../scripts/check-upwork.mjs'
 
 const root = new URL('../', import.meta.url)
 const read = (p) => readFileSync(new URL(p, root), 'utf8').replace(/\r\n/g, '\n')
@@ -117,5 +119,53 @@ describe('page', () => {
       const open = html.match(new RegExp(`<${tag}[\\s>]`, 'g'))?.length ?? 0
       expect(html.match(new RegExp(`</${tag}>`, 'g'))?.length ?? 0).toBe(open)
     }
+  })
+})
+
+describe('accessibility wiring', () => {
+  const ui = read('src/reviews/index.ts')
+  it('marks the rating group invalid and re-announces repeated messages', () => {
+    expect(ui).toContain("p.ratingSet.setAttribute('aria-invalid'")
+    expect(ui).toMatch(/function announce[\s\S]*?node\.textContent = ''[\s\S]*?setTimeout/)
+    expect(ui).not.toMatch(/parts\.note\.textContent = '[^']/)
+  })
+  it('counts the live character count in code points', () => {
+    expect(ui).toContain('len(ta.value)')
+  })
+})
+
+describe('Upwork build', () => {
+  it('compiles the LinkedIn code out behind an inline build-mode test', () => {
+    const model = read('src/reviews/model.ts')
+    const ui = read('src/reviews/index.ts')
+    expect(model).not.toMatch(/linked'\s*\+/)
+    expect(model).toContain("const LINKS = import.meta.env.MODE !== 'upwork'")
+    expect(ui).toContain("const FORM = import.meta.env.MODE !== 'upwork'")
+    expect(ui).toContain('if (FORM) mountForm')
+    // Not exported, so the bundler can drop them from the Upwork chunk.
+    expect(ui).not.toMatch(/export function (buildForm|showErrors|announce)/)
+  })
+  it('check-upwork fails a reviews chunk that mentions LinkedIn, and passes a clean one', () => {
+    const make = (js) => {
+      const dir = mkdtempSync(join(tmpdir(), 'upwork-'))
+      mkdirSync(join(dir, 'assets'))
+      writeFileSync(join(dir, 'Resume-upwork.pdf'), '%PDF')
+      writeFileSync(join(dir, 'assets', 'reviews-abc.js'), js)
+      return checkUpworkDir(dir)
+    }
+    expect(make('console.log("LinkedIn")').some((p) => p.includes('reviews chunk'))).toBe(true)
+    expect(make('console.log("x")')).toEqual([])
+  })
+})
+
+describe('supabase/README.md', () => {
+  const md = read('supabase/README.md')
+  it('has the operating notes and key guidance', () => {
+    expect(md).toMatch(/global/i)
+    expect(md).toMatch(/delete/i)
+    expect(md).toContain('security_definer_view')
+    expect(md).toMatch(/CHECK constraints/)
+    expect(md).toMatch(/publishable/i)
+    expect(md).toMatch(/service_role/)
   })
 })

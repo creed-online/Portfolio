@@ -13,8 +13,28 @@ export const LIMITS = {
   bodyMax: 1200,
 } as const
 
-/** Same shape as the SQL check. Written so the full host name is not a literal in the bundle. */
-export const LINKEDIN_RE = new RegExp('^https://([a-z]{2,3}\\.)?linked' + 'in\\.com/')
+/** Same shape as the SQL check. */
+export const LINKEDIN_RE = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//
+
+/** Length in code points, like SQL char_length (an emoji counts as 1, not 2). */
+export const len = (s: string): number => [...s].length
+
+/**
+ * What the section offers. The Upwork build shows approved reports read-only: no form, no profile
+ * links. Every LinkedIn code path is guarded by IS_UPWORK (a build-time constant), so Vite removes
+ * it from dist/upwork; scripts/check-upwork.mjs fails that build if the word shows up there.
+ */
+export function reviewsMode(isUpwork: boolean, configured: boolean): { form: boolean; links: boolean } {
+  return { form: configured && !isUpwork, links: !isUpwork }
+}
+const LINKS = import.meta.env.MODE !== 'upwork' // same as !IS_UPWORK (src/config.ts), written inline so the bundler folds it here and drops the dead branches from dist/upwork
+const linkedinOk = (u: string): boolean => LINKS && LINKEDIN_RE.test(u)
+
+/** Attributes for a profile link, or null when the URL is not an allowed profile link. */
+export function reviewLinkAttrs(url: string): { href: string; target: string; rel: string } | null {
+  if (!linkedinOk(url)) return null
+  return { href: url, target: '_blank', rel: 'noopener noreferrer nofollow ugc' }
+}
 
 export interface ReviewInput {
   name: string
@@ -39,7 +59,7 @@ export interface Review {
   project: string
   rating: number
   body: string
-  linkedin: string
+  profile: string /** a validated profile link, or "" */
 }
 
 /** What goes to the API. No `approved`: the database default (false) is the only way in. */
@@ -79,24 +99,26 @@ export function validate(input: ReviewInput): Partial<Record<ReviewField, string
   const v = normalise(input)
   const e: Partial<Record<ReviewField, string>> = {}
   const L = LIMITS
-  if (v.name.length < L.nameMin) e.name = 'Add your name (at least 2 characters).'
-  else if (v.name.length > L.nameMax) e.name = `Keep your name under ${L.nameMax} characters.`
-  if (v.role.length > L.roleMax) e.role = `Keep this under ${L.roleMax} characters.`
-  if (v.company.length > L.companyMax) e.company = `Keep this under ${L.companyMax} characters.`
+  if (len(v.name) < L.nameMin) e.name = 'Add your name (at least 2 characters).'
+  else if (len(v.name) > L.nameMax) e.name = `Keep your name under ${L.nameMax} characters.`
+  if (len(v.role) > L.roleMax) e.role = `Keep this under ${L.roleMax} characters.`
+  if (len(v.company) > L.companyMax) e.company = `Keep this under ${L.companyMax} characters.`
   if (!v.project) e.project = 'Say what you worked on together.'
-  else if (v.project.length > L.projectMax) e.project = `Keep this under ${L.projectMax} characters.`
+  else if (len(v.project) > L.projectMax) e.project = `Keep this under ${L.projectMax} characters.`
   const r = ratingValue(v.rating)
   if (!Number.isInteger(r) || r < 1 || r > 5) e.rating = 'Pick a rating from 1 to 5.'
-  if (v.body.length < L.bodyMin) e.body = `Write at least ${L.bodyMin} characters.`
-  else if (v.body.length > L.bodyMax) e.body = `Keep it under ${L.bodyMax} characters.`
-  if (v.linkedin && !LINKEDIN_RE.test(v.linkedin)) e.linkedin = 'Use a full profile link that starts with https://'
-  else if (v.linkedin.length > 300) e.linkedin = 'That link is too long.'
+  if (len(v.body) < L.bodyMin) e.body = `Write at least ${L.bodyMin} characters.`
+  else if (len(v.body) > L.bodyMax) e.body = `Keep it under ${L.bodyMax} characters.`
+  if (!LINKS) {
+    // Upwork build: there is no form, so nothing to check.
+  } else if (v.linkedin && !LINKEDIN_RE.test(v.linkedin)) e.linkedin = 'Use a full profile link that starts with https://'
+  else if (len(v.linkedin) > 300) e.linkedin = 'That link is too long.'
   return e
 }
 
 /** True when the honeypot was filled in (a bot). The caller pretends success and sends nothing. */
 export function isBot(input: ReviewInput): boolean {
-  return clean(input.website).length > 0
+  return len(clean(input.website)) > 0
 }
 
 /** Build the POST body. Only whitelisted keys, never `approved`, never the honeypot. */
@@ -114,7 +136,7 @@ export function toPayload(input: ReviewInput): ReviewPayload {
 }
 
 /** Columns the public view exposes (and the only ones we ask for). */
-export const REVIEW_COLUMNS = 'id,created_at,name,role,company,project,rating,body,linkedin'
+export const REVIEW_COLUMNS = LINKS ? 'id,created_at,name,role,company,project,rating,body,linkedin' : 'id,created_at,name,role,company,project,rating,body'
 
 /** One API row to a Review, or null when it is junk. Defensive: the response is untrusted. */
 export function parseRow(row: unknown): Review | null {
@@ -126,12 +148,12 @@ export function parseRow(row: unknown): Review | null {
   const name = str('name')
   const body = str('body')
   const project = str('project')
-  if (name.length < 1 || name.length > LIMITS.nameMax * 2) return null
-  if (body.length < 1 || body.length > LIMITS.bodyMax * 2) return null
+  if (len(name) < 1 || len(name) > LIMITS.nameMax * 2) return null
+  if (len(body) < 1 || len(body) > LIMITS.bodyMax * 2) return null
   const created = str('created_at')
   if (created && Number.isNaN(Date.parse(created))) return null
-  let linkedin = str('linkedin')
-  if (linkedin && !LINKEDIN_RE.test(linkedin)) linkedin = '' // never link to anything else
+  // Only allowed profile links survive (none at all in the Upwork build).
+  const profile = LINKS && linkedinOk(str('linkedin')) ? str('linkedin') : ''
   return {
     id: str('id') || `${created}-${name}`,
     createdAt: created,
@@ -141,7 +163,7 @@ export function parseRow(row: unknown): Review | null {
     project: project.slice(0, LIMITS.projectMax * 2),
     rating,
     body,
-    linkedin,
+    profile,
   }
 }
 
@@ -190,7 +212,7 @@ export function reportsLabel(count: number): string {
 /** Long reviews fold behind a "more" toggle. */
 export const FOLD_AT = 280
 export function needsFold(body: string): boolean {
-  return body.length > FOLD_AT
+  return len(body) > FOLD_AT
 }
 
 /** "role · company", skipping whichever is empty. */

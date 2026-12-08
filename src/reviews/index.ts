@@ -9,6 +9,8 @@ import {
   byline,
   isBot,
   needsFold,
+  len,
+  reviewLinkAttrs,
   reportsLabel,
   stars,
   starsLabel,
@@ -88,11 +90,12 @@ export function renderCard(r: Review): HTMLElement {
   const line = byline(r)
   if (line) foot.append(el('span', 'review__role', line))
   if (r.project) foot.append(el('span', 'review__project', `On: ${r.project}`))
-  if (r.linkedin) {
+  const link = import.meta.env.MODE !== 'upwork' && r.profile ? reviewLinkAttrs(r.profile) : null // inline test so the link code is dropped from dist/upwork
+  if (link) {
     const a = el('a', 'review__link', 'LinkedIn ↗')
-    a.href = r.linkedin // parseRow only lets https profile links through
-    a.target = '_blank'
-    a.rel = 'noopener noreferrer'
+    a.href = link.href
+    a.target = link.target
+    a.rel = link.rel
     foot.append(a)
   }
   card.append(foot)
@@ -104,6 +107,7 @@ interface FormParts {
   fields: Record<ReviewField, HTMLElement>
   errors: Record<ReviewField, HTMLElement>
   radios: HTMLInputElement[]
+  ratingSet: HTMLFieldSetElement
   submit: HTMLButtonElement
   note: HTMLElement
   honey: HTMLInputElement
@@ -144,7 +148,7 @@ function textField(
   return { input, error }
 }
 
-export function buildForm(): FormParts {
+function buildForm(): FormParts {
   const form = el('form', 'rform')
   form.noValidate = true
   form.id = 'review-form'
@@ -217,7 +221,7 @@ export function buildForm(): FormParts {
   bodyErr.hidden = true
   ta.setAttribute('aria-describedby', 'rf-body-hint rf-body-err')
   ta.addEventListener('input', () => {
-    count.textContent = `${ta.value.length} / ${LIMITS.bodyMax}`
+    count.textContent = `${len(ta.value)} / ${LIMITS.bodyMax}`
   })
   bodyWrap.append(bl, ta, count, bodyErr)
   form.append(bodyWrap)
@@ -254,7 +258,7 @@ export function buildForm(): FormParts {
   note.setAttribute('role', 'status')
   actions.append(submit, note)
   form.append(actions)
-  return { form, fields, errors, radios, submit, note, honey }
+  return { form, fields, errors, radios, ratingSet: set, submit, note, honey }
 }
 
 function readInput(p: FormParts): ReviewInput {
@@ -271,13 +275,14 @@ function readInput(p: FormParts): ReviewInput {
   }
 }
 
-export function showErrors(p: FormParts, errs: Partial<Record<ReviewField, string>>): ReviewField | null {
+function showErrors(p: FormParts, errs: Partial<Record<ReviewField, string>>): ReviewField | null {
   let first: ReviewField | null = null
   for (const k of Object.keys(p.errors) as ReviewField[]) {
     const msg = errs[k]
     p.errors[k].hidden = !msg
     p.errors[k].textContent = msg ?? ''
-    if (k !== 'rating') p.fields[k].setAttribute('aria-invalid', msg ? 'true' : 'false')
+    if (k === 'rating') p.ratingSet.setAttribute('aria-invalid', msg ? 'true' : 'false')
+    else p.fields[k].setAttribute('aria-invalid', msg ? 'true' : 'false')
     if (msg && !first) first = k
   }
   return first
@@ -308,6 +313,7 @@ export function mountReviews(host: HTMLElement, opts: MountOptions = {}): void {
     return
   }
 
+  const FORM = import.meta.env.MODE !== 'upwork' // the same test as reviewsMode(IS_UPWORK, true).form, inline so the form is dropped from dist/upwork
   const show = (reviews: Review[]) => {
     renderAggregate(agg, reviews)
     list.replaceChildren(
@@ -317,7 +323,7 @@ export function mountReviews(host: HTMLElement, opts: MountOptions = {}): void {
         return c
       }),
     )
-    status.textContent = reviews.length ? '' : 'No reports yet. Be the first.'
+    status.textContent = reviews.length ? '' : FORM ? 'No reports yet. Be the first.' : 'No reports yet.'
   }
 
   status.textContent = 'Loading reports…'
@@ -329,6 +335,11 @@ export function mountReviews(host: HTMLElement, opts: MountOptions = {}): void {
     })
     .finally(() => host.removeAttribute('aria-busy'))
 
+  // Upwork build: approved reports only, read-only. The form code is unreachable there and is dropped.
+  if (FORM) mountForm(write, cfg, f, storage)
+}
+
+function mountForm(write: HTMLElement, cfg: ReviewsConfig, f: FetchLike, storage: MountOptions['storage']): void {
   // The form, collapsed behind a button.
   const toggle = el('button', 'play-nn reviews__open', 'Write a report')
   toggle.type = 'button'
@@ -357,7 +368,7 @@ export function mountReviews(host: HTMLElement, opts: MountOptions = {}): void {
     const c = parts.form.querySelector('.rform__count')
     if (c) c.textContent = `0 / ${LIMITS.bodyMax}`
     showErrors(parts, {})
-    parts.note.textContent = 'Thanks. Your report is in review and will appear once approved.'
+    announce(parts.note, 'Thanks. Your report is in review and will appear once approved.')
   }
   parts.form.addEventListener('submit', (ev) => {
     ev.preventDefault()
@@ -371,7 +382,7 @@ export function mountReviews(host: HTMLElement, opts: MountOptions = {}): void {
     const errs = validate(input)
     const first = showErrors(parts, errs)
     if (first) {
-      parts.note.textContent = 'Please fix the highlighted fields.'
+      announce(parts.note, 'Please fix the highlighted fields.')
       parts.fields[first].focus()
       return
     }
@@ -390,7 +401,7 @@ export function mountReviews(host: HTMLElement, opts: MountOptions = {}): void {
       })
       .catch(() => {
         // Keep what they typed.
-        parts.note.textContent = "That didn't go through. Your text is still here, so please try again in a moment."
+        announce(parts.note, "That didn't go through. Your text is still here, so please try again in a moment.")
       })
       .finally(() => {
         busy = false
@@ -399,4 +410,12 @@ export function mountReviews(host: HTMLElement, opts: MountOptions = {}): void {
         parts.form.removeAttribute('aria-busy')
       })
   })
+}
+
+/** Live-region update that is announced even when the text is the same as last time: clear first, set after. */
+function announce(node: HTMLElement, message: string): void {
+  node.textContent = ''
+  setTimeout(() => {
+    node.textContent = message
+  }, 60)
 }

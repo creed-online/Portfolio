@@ -22,18 +22,31 @@ export function readConfig(env: { VITE_SUPABASE_URL?: unknown; VITE_SUPABASE_ANO
 }
 
 export function headers(cfg: ReviewsConfig, extra: Record<string, string> = {}): Record<string, string> {
-  return { apikey: cfg.anonKey, Authorization: `Bearer ${cfg.anonKey}`, ...extra }
+  // The apikey header is always sent. Only a legacy JWT key (eyJ...) also goes in Authorization;
+  // the newer sb_publishable_ keys are not JWTs and must not be sent as a Bearer token.
+  const auth: Record<string, string> = cfg.anonKey.startsWith('eyJ') ? { Authorization: `Bearer ${cfg.anonKey}` } : {}
+  return { apikey: cfg.anonKey, ...auth, ...extra }
 }
 
 export function listUrl(cfg: ReviewsConfig, limit = 50): string {
   return `${cfg.url}/rest/v1/${VIEW}?select=${REVIEW_COLUMNS}&order=created_at.desc&limit=${limit}`
 }
 
-async function withTimeout(f: FetchLike, url: string, init: RequestInit, ms: number): Promise<Response> {
+/**
+ * One timed request. The timer covers the whole exchange, including reading the body, so a server
+ * that sends headers and then stalls cannot hang the section.
+ */
+async function timed<T>(f: FetchLike, url: string, init: RequestInit, ms: number, read: (res: Response) => Promise<T>): Promise<T> {
   const ctl = new AbortController()
-  const timer = setTimeout(() => ctl.abort(), ms)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      ctl.abort()
+      reject(new Error('timeout'))
+    }, ms)
+  })
   try {
-    return await f(url, { ...init, signal: ctl.signal })
+    return await Promise.race([f(url, { ...init, signal: ctl.signal }).then(read), expired])
   } catch (err) {
     if (ctl.signal.aborted) throw new Error('timeout')
     throw err
@@ -44,18 +57,22 @@ async function withTimeout(f: FetchLike, url: string, init: RequestInit, ms: num
 
 /** Approved reviews, newest first, at most 50. Throws on a network error, timeout or non-2xx. */
 export async function fetchReviews(cfg: ReviewsConfig, f: FetchLike = fetch, ms = TIMEOUT_MS): Promise<Review[]> {
-  const res = await withTimeout(f, listUrl(cfg), { method: 'GET', headers: headers(cfg, { Accept: 'application/json' }) }, ms)
-  if (!res.ok) throw new Error(`reviews ${res.status}`)
-  return parseRows(await res.json(), 50)
+  const data = await timed(f, listUrl(cfg), { method: 'GET', headers: headers(cfg, { Accept: 'application/json' }) }, ms, async (res) => {
+    if (!res.ok) throw new Error(`reviews ${res.status}`)
+    return (await res.json()) as unknown
+  })
+  return parseRows(data, 50)
 }
 
 /** Send one report. It lands unapproved. Throws on a network error, timeout or non-2xx. */
 export async function submitReview(cfg: ReviewsConfig, payload: ReviewPayload, f: FetchLike = fetch, ms = TIMEOUT_MS): Promise<void> {
-  const res = await withTimeout(
+  await timed(
     f,
     `${cfg.url}/rest/v1/${TABLE}`,
     { method: 'POST', headers: headers(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }), body: JSON.stringify(payload) },
     ms,
+    async (res) => {
+      if (!res.ok) throw new Error(`submit ${res.status}`)
+    },
   )
-  if (!res.ok) throw new Error(`submit ${res.status}`)
 }
