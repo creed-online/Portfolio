@@ -10,6 +10,7 @@ export function mountPrint(footerInner: HTMLElement, loadItems: () => Promise<re
     b.type = 'button'
     b.className = 'contact__copy'
     b.setAttribute(attr, '')
+    b.setAttribute('data-track', format === 'pdf' ? 'pdf' : 'print')
     b.textContent = label
     b.setAttribute('aria-label', aria)
     let busy = false

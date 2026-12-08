@@ -47,3 +47,11 @@ export const CONTACT: ContactInfo = IS_UPWORK ? CONTACT_UPWORK : CONTACT_FULL
 export const PORTRAIT_FALLBACK = 'portrait/portrait-infrared.webp'
 
 export const DATA_URL = 'data/projects.embedded.json'
+
+/**
+ * GoatCounter site code (https://varunnn.goatcounter.com); empty turns analytics and the reader count off. Setup: docs/analytics.md.
+ */
+export const GOATCOUNTER = 'varunnn'
+
+/** The masthead shows the reader count only from this many readers up. */
+export const COUNTER_MIN = 50

@@ -146,6 +146,7 @@ export function mountNudge(opts: NudgeOptions): () => void {
     const write = document.createElement('button')
     write.type = 'button'
     write.className = 'nudge__write'
+    write.setAttribute('data-track', 'write-review')
     write.textContent = 'Write a review'
     const later = document.createElement('button')
     later.type = 'button'
