@@ -101,6 +101,7 @@ function ensureFigure(): Promise<FigureHandle | null> {
     const [{ mountFigure }, data] = await Promise.all([import('./figure'), embeddedData])
     figureHandle = mountFigure(host, data, {
       flattenButton: document.querySelector<HTMLButtonElement>('[data-flatten-3d]'),
+      flyButton: document.querySelector<HTMLButtonElement>('[data-fly-through]'),
       caption: document.querySelector<HTMLElement>('[data-latent-caption]'),
     })
     return figureHandle

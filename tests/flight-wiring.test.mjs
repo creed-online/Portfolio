@@ -33,7 +33,7 @@ describe('Fly-through a11y follow-ups', () => {
     expect(read('src/figure/figure.css')).toContain("[aria-disabled='true']")
   })
   it('scopes keys to the figure and ends the flight when it leaves the viewport', () => {
-    expect(idx).toContain('!root.contains(tgt)')
+    expect(idx).toContain('ownsFlightKey(e.target, document.body, root, [opts.flyButton])') // body, figure or its header button only
     expect(idx).toContain('if (visibleRatio === 0 && flight) exitFlight(true)')
   })
 })
