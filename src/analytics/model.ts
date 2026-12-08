@@ -135,11 +135,12 @@ export function parseCount(data: unknown): { n: number; text: string } | null {
   return { n, text: n.toLocaleString('en-US') }
 }
 
-/** The text to show for a count, or null while it is below the minimum (a tiny number reads as weak proof). */
+/** The text to show for a count, or null while it is below the minimum or unreadable. */
 export function readerLabel(data: unknown, min: number): { text: string; label: string } | null {
   const c = parseCount(data)
   if (!c || c.n < min) return null
-  return { text: `${c.text} readers`, label: `${c.text} readers so far` }
+  const noun = c.n === 1 ? 'reader' : 'readers'
+  return { text: `${c.text} ${noun}`, label: `${c.text} ${noun} so far` }
 }
 
 /** On localhost only: `?fakecount=1234` stands in for the network, so the masthead can be checked offline. */

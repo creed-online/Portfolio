@@ -15,7 +15,7 @@ const idx = read('src/analytics/index.ts')
 describe('analytics wiring', () => {
   it('config has the code and the minimum', () => {
     expect(config).toContain("export const GOATCOUNTER = 'varunnn'")
-    expect(config).toContain('export const COUNTER_MIN = 50')
+    expect(config).toContain('export const COUNTER_MIN = 1')
   })
   it('main.ts mounts it lazily, at idle, with a dynamic import', () => {
     expect(main).toContain('mountAnalytics()')
@@ -46,5 +46,12 @@ describe('analytics wiring', () => {
     expect(html).toContain('data-fly-through data-track="fly-through"')
     expect(read('src/visit/print.ts')).toContain("b.setAttribute('data-track'")
     expect(read('src/reviews/nudge.ts')).toContain("write.setAttribute('data-track', 'write-review')")
+  })
+})
+
+describe('reader count is always visible', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+  it('no media query hides it on phones', () => {
+    expect(css).not.toMatch(/@media[^{]*\{\s*\.masthead__count \{\s*display: none/)
   })
 })
