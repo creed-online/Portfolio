@@ -1669,3 +1669,106 @@ html.has-paper-gl::before {
     display: none;
   }
 }
+
+/* ---- Review nudge (src/reviews/nudge.ts): a small card, never a modal ---- */
+.nudge {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 58;
+  width: min(340px, calc(100vw - 24px));
+  padding: 18px 20px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-left: 4px solid var(--infrared);
+  box-shadow: 0 12px 32px rgba(18, 18, 18, 0.14);
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.nudge.is-in {
+  opacity: 1;
+  transform: none;
+}
+.nudge__label {
+  margin: 0 0 6px;
+  font: 500 11px/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nudge__title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.05;
+}
+.nudge__body {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.nudge__actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.nudge__write {
+  padding: 9px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--ink);
+  font: 500 12px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.nudge__write:hover {
+  background: var(--infrared);
+  border-color: var(--infrared);
+  color: var(--ink);
+}
+.nudge__later {
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: 500 12px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.nudge__close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+@media (max-width: 767px) {
+  .nudge {
+    right: 12px;
+    bottom: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nudge {
+    transform: none;
+    transition: none;
+  }
+}
+@media print {
+  .nudge {
+    display: none;
+  }
+}
