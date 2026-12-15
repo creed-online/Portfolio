@@ -13,6 +13,8 @@ export interface ContactInfo {
   upwork?: string
   /** Path under public/ (e.g. 'cv.pdf') or a full URL. The footer omits the CV link while unset. */
   cv?: string
+  /** Booking page for a 15-min intro call. Left out of the Upwork build (no off-platform calls). */
+  call?: string
 }
 
 /**
@@ -25,6 +27,7 @@ export const CONTACT_FULL: ContactInfo = {
   github: 'https://github.com/creed-online',
   linkedin: 'https://www.linkedin.com/in/varun-kumar-saxena-67a46b311/',
   cv: 'Resume.pdf',
+  call: 'https://cal.com/varun-kumar-saxena-lpdbcx/15min',
 }
 
 /**

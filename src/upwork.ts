@@ -55,6 +55,10 @@ export function upworkHtml(html: string, upworkUrl: string): string {
     /<li>\s*<a class="contact__email" data-contact="email"[\s\S]*?<\/li>/,
     `<li><a class="contact__email" data-contact="upwork" href="${upworkUrl}" target="_blank" rel="noopener noreferrer"><span data-contact-text>Hire me on Upwork</span> →</a></li>`,
   )
+  // index.html: the booking call to action and the footer's call link (no off-platform calls on Upwork).
+  out = out.replace(/\s*<!-- Booking call to action[^>]*-->\s*<aside class="book" data-book[\s\S]*?<\/aside>/, '')
+  out = out.replace(/<li>\s*<a class="contact__call" data-contact="call"[\s\S]*?<\/li>\s*/, '')
+  out = out.replace(/<li class="masthead__book-item">[\s\S]*?<\/li>\s*/, '')
   // index.html footer: drop the LinkedIn list item.
   out = out.replace(/<li>\s*<a data-contact="linkedin"[\s\S]*?<\/li>\s*/, '')
   // links/index.html: the big "Email me" button -> Upwork.
