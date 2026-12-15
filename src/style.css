@@ -166,6 +166,16 @@ a:hover {
   text-decoration: underline;
   text-decoration-thickness: 2px;
 }
+/* "Book a 15-min call": the one filled item in the nav, first in the list so phones see it without scrolling. */
+.masthead__nav a.masthead__book {
+  padding: 10px 12px;
+  background: var(--infrared);
+  color: var(--ink);
+  font-weight: 500;
+}
+.masthead__nav a.masthead__book:focus-visible {
+  outline-color: var(--ink);
+}
 
 /* Hero */
 .hero {
@@ -326,6 +336,101 @@ a:hover {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 28px 40px;
   padding-top: 12px;
+}
+/* In the hero column's 32px flex gap; on phones it follows the name (see the 767px block). */
+.book {
+  margin: 0;
+}
+/* The booking card: the one loud element on the first screen. Ink on infrared (infrared text on paper fails contrast). */
+.book__cta {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'kicker kicker'
+    'title go'
+    'sub go';
+  gap: 4px 32px;
+  align-items: end;
+  padding: 16px 24px 18px;
+  background: var(--infrared);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+  text-decoration: none;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.book__cta:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.book__cta:active {
+  transform: translate(4px, 4px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.book__cta:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+.book__kicker {
+  grid-area: kicker;
+  font: 500 12px/1.3 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.book__title {
+  grid-area: title;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.2vw, 42px);
+  line-height: 1;
+}
+.book__sub {
+  grid-area: sub;
+  max-width: 46ch;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.book__go {
+  grid-area: go;
+  align-self: center;
+  padding: 14px 20px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 13px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .book__cta {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'kicker'
+      'title'
+      'sub'
+      'go';
+    gap: 8px;
+    padding: 18px 18px 20px;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .book__go {
+    justify-self: start;
+    margin-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book__cta,
+  .book__cta:hover,
+  .book__cta:active {
+    transform: none;
+    transition: none;
+  }
+}
+@media print {
+  .book {
+    display: none;
+  }
 }
 .abstract__lead {
   margin: 0;
@@ -938,6 +1043,10 @@ a:hover {
     display: contents;
   }
   .hero__name {
+    order: 1;
+  }
+  /* Same order as the name, later in the source: the booking card comes right after it. */
+  .book {
     order: 1;
   }
   .abstract {

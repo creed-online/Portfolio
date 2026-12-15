@@ -1,10 +1,10 @@
 import type { ContactInfo } from '../config'
 
-export type ContactKey = 'upwork' | 'email' | 'github' | 'linkedin' | 'cv'
+export type ContactKey = 'upwork' | 'call' | 'email' | 'github' | 'linkedin' | 'cv'
 export type ContactLinks = Partial<Record<ContactKey, { text: string; href: string }>>
 
 /** Order the footer lists the links in. */
-export const CONTACT_ORDER: readonly ContactKey[] = ['upwork', 'email', 'github', 'linkedin', 'cv']
+export const CONTACT_ORDER: readonly ContactKey[] = ['upwork', 'call', 'email', 'github', 'linkedin', 'cv']
 
 /**
  * Display text and href for each footer link. Relative paths resolve against the site base.
@@ -15,6 +15,7 @@ export function contactLinks(contact: ContactInfo, base = '/'): ContactLinks {
   const resolve = (href: string) => (/^[a-z]+:|^\//i.test(href) ? href : base + href)
   return {
     ...(contact.upwork ? { upwork: { text: 'Hire me on Upwork', href: contact.upwork } } : {}),
+    ...(contact.call ? { call: { text: 'Book a 15-min intro call', href: contact.call } } : {}),
     ...(contact.email ? { email: { text: contact.email, href: `mailto:${contact.email}` } } : {}),
     github: { text: strip(contact.github), href: contact.github },
     ...(contact.linkedin ? { linkedin: { text: 'LinkedIn', href: contact.linkedin } } : {}),
